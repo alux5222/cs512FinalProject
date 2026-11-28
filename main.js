@@ -468,6 +468,75 @@ void main() {
 }
 `;
 
+const DUCK_EYE_VERTEX_SHADER = `#version 300 es
+in vec3 aPosition;
+in vec3 aNormal;
+
+uniform mat4 uModelView;
+uniform mat4 uProjection;
+
+out vec3 vPosition;
+out vec3 vNormal;
+out vec3 vLocal;
+
+void main() {
+
+  vec4 p = uModelView * vec4(aPosition, 1.0);
+  vPosition = p.xyz;
+  vNormal = mat3(uModelView) * aNormal;
+  vLocal = normalize(aPosition);
+  gl_Position = uProjection * p;
+}
+`;
+
+const DUCK_EYE_FRAGMENT_SHADER = `#version 300 es
+precision highp float;
+
+in vec3 vPosition;
+in vec3 vNormal;
+in vec3 vLocal;
+
+uniform mat4 uCameraTurn;
+uniform samplerCube uEnvMap;
+uniform float uDaylight;
+uniform vec3 uLightDir;
+uniform vec3 uLightColor;
+uniform float uLightStrength;
+
+out vec4 fragColor;
+
+const vec3 Ka = vec3(0.015, 0.011, 0.008);
+const vec3 Ks = vec3(1.0, 1.0, 1.0);
+const float shininess = 200.0;
+const float highlightGain = 4.0;
+const float reflectionGain = 2.0;
+
+void main() {
+  vec3 N = normalize(vNormal);
+  vec3 V = normalize(-vPosition);
+  vec3 R = reflect(-V, N);
+  vec3 L = normalize(mat3(uCameraTurn)*uLightDir);
+
+  float g = vLocal.z;
+  float irisMask = smoothstep(0.7, 0.76, g);
+  float pupilMask = smoothstep(0.92, 0.94, g);
+  vec3 Kd = mix(vec3(0.045, 0.03, 0.022), vec3(0.28, 0.15, 0.05), irisMask);
+  Kd = mix(Kd, vec3(0.0), pupilMask);
+
+  vec3 base = Ka * (0.4 + 0.6 * uDaylight) + Kd * uLightColor * max(dot(N, L), 0.0) * uLightStrength;
+
+  vec3 worldR = transpose(mat3(uCameraTurn))*R;
+  vec3 environment = texture(uEnvMap, worldR).rgb;
+  float frensel = 0.05 + 0.95 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
+  vec3 reflection = environment * frensel * reflectionGain;
+
+  float glint = pow(max(dot(R, L), 0.0), shininess) * uLightStrength;
+  vec3 highlight = Ks * uLightColor * glint * highlightGain;
+
+  fragColor = vec4(base + reflection + highlight, 1.0);
+}
+`;
+
 const GLASS_VERTEX_SHADER = `#version 300 es
 in vec3 aPosition;
 in vec3 aNormal;
@@ -508,10 +577,10 @@ void main() {
   vec3 reflection = texture(uEnvMap, worldR).rgb;
 
   float frensel = pow(1.0 - max(dot(N, -I), 0.0), 4.0);
-  vec3 tint = vec3(0.10, 0.18, 0.22) * (0.3+0.7*uDaylight);
+  vec3 tint = vec3(0.15, 0.2, 0.2) * (0.3+0.7*uDaylight);
 
-  vec3 color = mix(tint, reflection, mix(0.1, 1.0, frensel));
-  float alpha = mix(0.2, 0.95, frensel);
+  vec3 color = mix(tint, reflection, mix(0.8, 1.0, frensel));
+  float alpha = mix(0.08, 0.95, frensel);
   fragColor = vec4(color, alpha);
 }
 `;
@@ -560,6 +629,11 @@ const skyProgram = createProgram(
     SKY_FRAGMENT_SHADER
 );
 
+const duckEyeProgram = createProgram(
+    DUCK_EYE_VERTEX_SHADER,
+    DUCK_EYE_FRAGMENT_SHADER
+);
+
 const glassProgram = createProgram(
     GLASS_VERTEX_SHADER,
     GLASS_FRAGMENT_SHADER
@@ -602,6 +676,17 @@ const skyUniforms = {
   // cloud uniforms
   uCloudCoverage: gl.getUniformLocation(skyProgram, "uCloudCoverage"),
   uCloudSpeed: gl.getUniformLocation(skyProgram, "uCloudSpeed"),
+};
+
+const duckEyeUniforms = {
+    uModelView: gl.getUniformLocation(duckEyeProgram, "uModelView"),
+    uProjection: gl.getUniformLocation(duckEyeProgram, "uProjection"),
+    uCameraTurn: gl.getUniformLocation(duckEyeProgram, "uCameraTurn"),
+    uEnvMap: gl.getUniformLocation(duckEyeProgram, "uEnvMap"),
+    uDaylight: gl.getUniformLocation(duckEyeProgram, "uDaylight"),
+    uLightDir: gl.getUniformLocation(duckEyeProgram, "uLightDir"),
+    uLightStrength: gl.getUniformLocation(duckEyeProgram, "uLightStrength"),
+    uLightColor: gl.getUniformLocation(duckEyeProgram, "uLightColor"),
 };
 
 const glassUniforms = {
@@ -831,8 +916,8 @@ const PondRadius = 15;
 const groundMesh = createMesh(createGround(90, PondRadius, 128, 40));
 const circularPavementMesh = createMesh(createCircularPavement(PondRadius+1, PondRadius+1+8, 128, 0.2));
 const grasslandMesh = createMesh(createGround(70, PondRadius+9, 128, 40));
-const house = createBuilding({width:20, depth:50, wallHeight:16, wallT:0.5, floorT:0.3,
-    roofT:0.4, overhang:1, windowsFront:1, windowsSide:2, windowW:10, windowH:12, sillH:1, uvScale:0.2});
+const house = createBuilding({width:20, depth:40, wallHeight:12, wallT:0.5, floorT:0.3,
+    roofT:0.4, overhang:1, windowsFront:1, windowsSide:2, windowW:8, windowH:8, sillH:1, uvScale:0.2});
 const wallMesh = createMesh(house.walls);
 const floorMesh = createMesh(house.floor);
 const roofMesh = createMesh(house.roof);
@@ -1232,6 +1317,7 @@ function renderShadowMap(lightSpaceMatrix) {
     // Render hierarchical trees and streetlights
     drawForest(forest, treeParts, drawShadowPart);
     drawLamps(lamps, treeParts, drawShadowPart);
+    drawDuck(duck, drawShadowPart);
 
     // Restore the default framebuffer
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -1352,6 +1438,53 @@ function drawStars(t) {
     gl.useProgram(program);
 }
 
+const eyeQueue = [];
+function drawDuckPart(part, model)
+{
+    if(part.isEye)
+    {
+        eyeQueue.push({part, model});
+        return;
+    }
+    drawPart(part, model);
+}
+
+function drawDuckEyes()
+{
+    if(eyeQueue.length === 0)
+        return;
+
+    gl.useProgram(duckEyeProgram);
+    gl.uniformMatrix4fv(duckEyeUniforms.uProjection, false, projection);
+    gl.uniformMatrix4fv(duckEyeUniforms.uCameraTurn, false, cameraTurn);
+    gl.uniform1f(duckEyeUniforms.uDaylight, getDaylight());
+
+    const lightPosition = isDaytime? sunPosition : moonPosition;
+    const lightLength = Math.hypot(...lightPosition);
+    gl.uniform3fv(duckEyeUniforms.uLightDir, lightPosition.map(v => v / lightLength));
+    gl.uniform3fv(duckEyeUniforms.uLightColor, isDaytime? [1, 0.95, 0.8] : [0.45, 0.55, 0.85]);
+    gl.uniform1f(duckEyeUniforms.uLightStrength, isDaytime? getDaylight() : 0.18*Math.min(1.0, moonPosition[1]/20));
+
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_CUBE_MAP, reflection.texture);
+    gl.uniform1i(duckEyeUniforms.uEnvMap, 2);
+    gl.activeTexture(gl.TEXTURE0);
+
+    for (const { part, model } of eyeQueue) {
+        gl.uniformMatrix4fv(duckEyeUniforms.uModelView, false, multiply(view, multiply(rotation, model)));
+        gl.bindVertexArray(part.mesh.vao);
+        gl.drawElements(gl.TRIANGLES, part.mesh.count, gl.UNSIGNED_SHORT, 0);
+    }
+    eyeQueue.length = 0;
+
+    gl.bindVertexArray(null);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_CUBE_MAP, null);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.useProgram(program);
+}
+
+
 function drawGlass()
 {
     gl.useProgram(glassProgram);
@@ -1415,14 +1548,14 @@ function updateSky() {
 }
 
 const REFLECTION_SIZE = 256;
-    const REFLECTION_UPDATE_EVERY = 4;
-    let reflectionFrame = 0;
+const REFLECTION_UPDATE_EVERY = 4;
+let reflectionFrame = 0;
 
-    const reflection = {
+const reflection = {
     texture: gl.createTexture(),
     framebuffer: gl.createFramebuffer(),
     depth: gl.createRenderbuffer(),
-    };
+};
 
 function initiateReflection()
 {
@@ -1508,6 +1641,150 @@ function updateReflectionCube(t)
   gl.viewport(0, 0, canvas.width, canvas.height);
   gl.bindVertexArray(null);
 }
+
+const DUCK_RAD = Math.PI/180;
+const duckScale = (x, y, z) => [x,0,0,0, 0,y,0,0, 0,0,z,0, 0,0,0,1];
+const duckRotx = a => {const c = Math.cos(a), s = Math.sin(a); return [1,0,0,0, 0,c,s,0, 0,-s,c,0, 0,0,0,1];};
+const duckRotY = a => {const c = Math.cos(a), s = Math.sin(a); return [c,0,-s,0, 0,1,0,0, s,0,c,0, 0,0,0,1];};
+const duckRotZ = a => {const c = Math.cos(a), s = Math.sin(a); return [c,s,0,0, -s,c,0,0, 0,0,1,0, 0,0,0,1];};
+
+function drawDuckNode(node, parentWorld, draw)
+{
+    const {part, joint = [0,0,0], angles = [0,0,0], offset = [0,0,0], tilt = [0,0,0], scale = [1,1,1], children = []} = node;
+
+    const jointMatrix = multiply(translate(...joint),
+                        multiply(duckRotZ(angles[2]*DUCK_RAD), 
+                        multiply(duckRotY(angles[1]*DUCK_RAD), duckRotx(angles[0]*DUCK_RAD))));
+    
+    const world = multiply(parentWorld, jointMatrix);
+
+    if(part)
+    {
+        const shape = multiply(translate(...offset),
+                      multiply(duckRotZ(tilt[2]*DUCK_RAD), 
+                      multiply(duckRotY(tilt[1]*DUCK_RAD), 
+                      multiply(duckRotx(tilt[0]*DUCK_RAD), duckScale(...scale)))));
+        draw(part, multiply(world, shape));
+    }
+
+    for(const child of children)
+        drawDuckNode(child, world, draw);
+}
+
+function drawDuck(duck, draw)
+{
+    const root = multiply(translate(...duck.position),
+                 multiply(duckRotY(duck.heading*DUCK_RAD), duckScale(duck.scale, duck.scale, duck.scale)));
+    drawDuckNode(duck.body, root, draw);
+}
+
+function findNode(node, name)
+{
+    if(node.name === name)
+        return node;
+    for(const child of node.children || [])
+    {
+        const found = findNode(child, name);
+        if(found)
+            return found;
+    }
+    return null;
+}
+
+const duckMix = (a, b, t) => a.map((v,i) => v+(b[i]-v)*t);
+const duckSmooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+function createDuckTexture(colorAt, scaleSize = 16)
+{
+    const size = 512;
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = size;
+    const g = canvas.getContext("2d");
+
+    const img = g.createImageData(size, size);
+    for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+        const c = colorAt(x / size, y / size);
+        const i = (y * size + x) * 4;
+        img.data[i] = c[0]; img.data[i + 1] = c[1]; img.data[i + 2] = c[2]; img.data[i + 3] = 255;
+    }
+    }
+    g.putImageData(img, 0, 0);
+
+    g.lineWidth = 1;
+    for (let row = 0; row * scaleSize * 0.5 < size + scaleSize; row++) {
+        const y = row * scaleSize * 0.5;
+        const shift = (row % 2) * scaleSize * 0.5;
+        for (let x = -scaleSize; x < size + scaleSize; x += scaleSize) {
+        g.fillStyle = Math.random() < 0.5 ? "rgba(0,0,0,0.10)" : "rgba(255,255,255,0.10)";
+        g.strokeStyle = "rgba(0,0,0,0.22)";
+        g.beginPath();
+        g.arc(x + shift, y, scaleSize * 0.55, 0, Math.PI);
+        g.fill();
+        g.stroke();
+        }
+    }
+
+
+    for (let i = 0; i < 6000; i++) {
+        const x = Math.random() * size, y = Math.random() * size;
+        g.strokeStyle = Math.random() < 0.5 ? "rgba(0,0,0,0.12)" : "rgba(255,255,255,0.12)";
+        g.beginPath();
+        g.moveTo(x, y);
+        g.lineTo(x + (Math.random() - 0.5) * 3, y + 3 + Math.random() * 8);
+        g.stroke();
+    }
+
+    const texture = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);  
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return texture;
+}
+
+const duckTextures = {
+    body: createDuckTexture((u, v) => {
+        const back = 0.5 - 0.5 * Math.cos(2 * Math.PI * (u - 0.25));
+        let c = duckMix([200, 195, 185], [125, 110, 95], back);
+        c = duckMix([105, 55, 38], c, duckSmooth(0.18, 0.36, v));
+        return duckMix(c, [30, 30, 36], duckSmooth(0.84, 0.95, v));
+    }),
+    head: createDuckTexture((u, v) => duckMix([16, 80, 52], [32, 125, 72], v), 10),
+    wing: createDuckTexture((u, v) => duckMix([138, 118, 95], [92, 78, 62], v), 18),
+    tail: createDuckTexture((u, v) => duckMix([48, 46, 52], [150, 150, 155], v), 14),
+};
+
+
+const duckMeshes = {
+    sphere: createMesh(createSphere(24, 1)),
+    cylinder: createMesh(createCylinder(16,1)),
+    cone: createMesh(createCone(20, 1)),
+    torus: createMesh(createTorus(1, 0.22, 24, 12)),
+};
+
+const duckParts = {
+    body: { mesh: duckMeshes.sphere,   texture: duckTextures.body, mapping: BUMP_MAPPING, color: [1, 1, 1] },
+    head: { mesh: duckMeshes.sphere,   texture: duckTextures.head, mapping: BUMP_MAPPING, color: [1, 1, 1] },
+    neck: { mesh: duckMeshes.cylinder, texture: duckTextures.head, mapping: BUMP_MAPPING, color: [1, 1, 1] },
+    wing: { mesh: duckMeshes.sphere,   texture: duckTextures.wing, mapping: BUMP_MAPPING, color: [1, 1, 1] },
+    tail: { mesh: duckMeshes.cone,     texture: duckTextures.tail, mapping: BUMP_MAPPING, color: [1, 1, 1] },
+    ring: { mesh: duckMeshes.torus,    texture: duckTextures.head, mapping: TREE_COLOR,   color: [0.95, 0.95, 0.92] },
+    bill: { mesh: duckMeshes.sphere,   texture: duckTextures.head, mapping: TREE_COLOR,   color: [0.85, 0.72, 0.15] },
+    leg:  { mesh: duckMeshes.cylinder, texture: duckTextures.head, mapping: TREE_COLOR,   color: [0.92, 0.48, 0.10] },
+    foot: { mesh: duckMeshes.cone,     texture: duckTextures.head, mapping: TREE_COLOR,   color: [0.92, 0.48, 0.10] },
+    eye:  { mesh: duckMeshes.sphere,   isEye: true },
+};
+
+const duck = createDuck(duckParts);
+
+
 
 // Render loop
 function render(time) {
@@ -1598,6 +1875,8 @@ function render(time) {
   // trees and street lights (trees.js)
   drawForest(forest, treeParts, drawPart);
   drawLamps(lamps, treeParts, drawPart);
+  drawDuck(duck, drawDuckPart);
+  drawDuckEyes();
   drawStars(t);
 
   if(reflectionFrame++ % REFLECTION_UPDATE_EVERY === 0) updateReflectionCube(t);

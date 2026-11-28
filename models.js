@@ -1060,6 +1060,112 @@ function createBuilding(o)
   return {walls:finishMesh(walls), floor:finishMesh(floor), roof:finishMesh(roof), windows};
 }
 
+function createDuck(duckParts)
+{
+  const wing = s=> ({
+    name: s>0? "wingL":"wingR",
+    part: duckParts.wing,
+    joint: [0.5*s, 0.12, 0.3],
+    offset: [0.03*s, -0.02, -0.42],
+    tilt: [90, 0, 0],
+    scale: [0.07, 0.62, 0.28],
+  });
+
+  const leg = s=>({
+    name: s>0? "legL":"legR",
+    part: duckParts.leg,
+    joint: [0.25*s, -0.33, -0.15],
+    offset: [0.0, -0.12, 0.0],
+    scale: [0.06, 0.12, 0.06],
+    children: [{
+      name: s>0? "shinL":"shinR",
+      part: duckParts.leg,
+      joint: [0.0, -0.22, 0.0],
+      offset: [0.0, -0.10, 0.0],
+      scale: [0.045, 0.10, 0.045],
+      children:[{
+        name: s>0? "footL":"footR",
+        part: duckParts.foot,
+        joint: [0.0, -0.19, 0.0],
+        offset: [0.0, 0.0, 0.26],
+        tilt: [-90, 0, 0],
+        scale: [0.17, 0.26, 0.012],
+      }],
+    }],
+  });
+
+  const eye = s=> ({
+    name: s>0? "eyeL":"eyeR",
+    part: duckParts.eye,
+    joint: [0.21*s, 0.075, 0.20],
+    angles: [0, 0.75*s, 0],
+    scale: [0.065, 0.065, 0.065],
+  });
+
+  return {
+    position: [20, 0.8, 0],
+    heading: 0,
+    scale: 1,
+    body: {
+      name: "body",
+      part: duckParts.body,
+      tilt: [90, 0, 0],
+      scale: [0.55, 0.85, 0.45],
+      children : [
+        {
+          name: "neck",
+          part: duckParts.neck,
+          joint: [0.0, 0.28, 0.62],
+          angles: [25, 0.0, 0.0],
+          offset: [0, 0.38, 0],
+          scale: [0.17, 0.38, 0.17],
+          children: [
+            {
+              name: "ring",
+              part: duckParts.ring,
+              joint: [0, 0.5, 0],
+              scale: [0.19, 0.19, 0.19],
+            },
+            {
+              name: "head",
+              part: duckParts.head,
+              joint: [0.0, 0.74, 0.0],
+              angles: [-25, 0.0, 0.0],
+              offset: [0, 0.1, 0.06],
+              scale: [0.28, 0.27, 0.33],
+              children: [
+                {
+                  name: "upperBill",
+                  part: duckParts.bill,
+                  joint: [0.0, -0.02, 0.27],
+                  offset: [0, 0, 0.15],
+                  scale: [0.14, 0.04, 0.24],
+                },
+                {
+                  name: "lowerBill",
+                  part: duckParts.bill,
+                  joint: [0.0, -0.07, 0.27],
+                  offset: [0, 0, 0.13],
+                  scale: [0.11, 0.03, 0.20],
+                },
+                eye(1), eye(-1),
+              ],
+            },
+          ],
+        },
+        {
+          name: "tail",
+          part: duckParts.tail,
+          joint: [0, 0.1, -0.78],
+          tilt: [-65, 0, 0],
+          scale: [0.26, 0.45, 0.1],
+        },
+        wing(1), wing(-1), leg(1), leg(-1),
+      ],
+    },
+  };
+}
+
 function createStars(count = 1500, radius = 130) {
     const positions = [];
     const sizes = [];
@@ -1122,4 +1228,4 @@ function cubeProjection(near, far)
 const REFLECTION_PROJECTION = cubeProjection(0.1, 3000);
 const IDENTITY = [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1];
 
-const reflectionCenter = [ -80, 0+0.3+1+2.5, -45];
+const reflectionCenter = [ -80, 0+0.3+1+4, -45];
