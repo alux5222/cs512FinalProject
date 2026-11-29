@@ -1035,9 +1035,12 @@ function createBuilding(o)
   const hd = o.depth/2;
   const wallBottom = o.floorT;
   const wallTop  = o.floorT + o.wallHeight;
+  const roofTop = wallTop + o.roofT;
 
   const walls = newMesh(), floor = newMesh(), roof = newMesh();
+  const chimney = newMesh(), flue = newMesh();
   const windows = [];
+  const chimneyTops = [];
 
   //front and back
   addWall(walls, windows, true, -hw, hw, hd-o.wallT, hd, wallBottom, wallTop, 
@@ -1057,7 +1060,21 @@ function createBuilding(o)
   //roof
   addBox(roof, -hw-o.overhang, wallTop, -hd-o.overhang, hw+o.overhang, wallTop+o.roofT, hd+o.overhang, o.uvScale);
 
-  return {walls:finishMesh(walls), floor:finishMesh(floor), roof:finishMesh(roof), windows};
+  //chimney
+  for(const c of (o.chimneys || []))
+  {
+    const x0 = c.x - c.w/2, x1 = c.x + c.w/2;
+    const z0 = c.z - c.d/2, z1 = c.z + c.d/2;
+    const top = roofTop + c.h;
+
+    addBox(chimney, x0, wallTop, z0, x1, top, z1, o.uvScale);
+    addBox(chimney, x0-0.15, top, z0-0.15, x1+0.15, top+0.25, z1+0.15, o.uvScale);
+    addBox(flue, x0+0.15, top+0.25, z0+0.15, x1-0.15, top+0.27, z1-0.15, 1);
+
+    chimneyTops.push([c.x, top+0.27, c.z]);
+  }
+
+  return {walls:finishMesh(walls), floor:finishMesh(floor), roof:finishMesh(roof), chimney:finishMesh(chimney), flue: finishMesh(flue), chimneyTops, windows};
 }
 
 function createDuck(duckParts)
