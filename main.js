@@ -43,6 +43,7 @@ in vec3 vTangent;
 in vec2 vTexCoord;
 
 uniform highp sampler2D uShadowMap;
+uniform float uShadowStrength;
 uniform vec3 uLightDir;
 uniform sampler2D uTexture;
 uniform int uMapping;  // 0 = bump mapping, 1 = normal mapping, 2 = solid color, 3 = animated texture, 4 = glowing color (lamps), 5 = aspen leaves, 6 = aspen bark
@@ -195,6 +196,10 @@ void main() {
 
   float shadow = calculateShadow(vLightSpacePosition, N, L);
 
+  // Reduce directional shadows during overcast weather
+  shadow *= uShadowStrength;
+
+
   fragColor = vec4(ambient + (1.0 - shadow) * (diffuse + specular) + lampLight * uLampStrength, 1.0);
 }
 `;
@@ -303,6 +308,7 @@ uniform vec3 uSunDirection;
 uniform float uTime;
 uniform float uCloudCoverage;
 uniform float uCloudSpeed;
+uniform float uWinter;
 
 out vec4 fragColor;
 
@@ -359,16 +365,38 @@ void main() {
     // 0 at the horizon, 1 directly overhead
     float height = clamp(direction.y, 0.0, 1.0);
 
-    // Daytime colors
-    vec3 dayHorizon = vec3(0.75, 0.88, 0.98);
-    vec3 dayZenith = vec3(0.10, 0.35, 0.75);
+    // Summer and winter daytime colors
+    vec3 dayHorizon = mix(
+        vec3(0.75, 0.88, 0.98), //summer
+        vec3(0.20, 0.21, 0.25), //winter
+        uWinter
+    );
+
+    vec3 dayZenith = mix(
+        vec3(0.10, 0.35, 0.75),
+        vec3(0.12, 0.14, 0.18),
+        uWinter
+    );
 
     // Nighttime colors
-    vec3 nightHorizon = vec3(0.04, 0.06, 0.14);
-    vec3 nightZenith = vec3(0.005, 0.01, 0.04);
+    vec3 nightHorizon = mix(
+        vec3(0.04, 0.06, 0.14),
+        vec3(0.04, 0.05, 0.07),
+        uWinter
+    );
 
-    // Sunrise and sunset color
-    vec3 sunsetHorizon = vec3(1.0, 0.35, 0.08);
+    vec3 nightZenith = mix(
+        vec3(0.005, 0.01, 0.04),
+        vec3(0.015, 0.02, 0.03),
+        uWinter
+    );
+
+    // Sunrise and sunset colors
+    vec3 sunsetHorizon = mix(
+        vec3(1.0, 0.35, 0.08),
+        vec3(0.48, 0.45, 0.43),
+        uWinter
+    );
 
     vec3 horizon = mix(
         nightHorizon,
@@ -404,6 +432,10 @@ void main() {
         pow(height, 0.6)
     );
 
+    //make the winter sky darker
+    float horizonDarkening = 1.0 - 0.60 * uWinter * (1.0 - height);
+    skyColor *= horizonDarkening;
+
     // Only generate clouds above the horizon
     if (direction.y > 0.0) {
 
@@ -436,9 +468,23 @@ void main() {
       );
 
       // Cloud colors
-      vec3 dayCloudColor = vec3(0.98, 0.98, 1.0);
-      vec3 nightCloudColor = vec3(0.06, 0.07, 0.12);
-      vec3 sunsetCloudColor = vec3(1.0, 0.55, 0.3);
+    vec3 dayCloudColor = mix(
+        vec3(0.98, 0.98, 1.0),  //summer
+        vec3(0.16, 0.18, 0.21), //cwinter
+        uWinter
+    );
+
+    vec3 nightCloudColor = mix(
+        vec3(0.06, 0.07, 0.12),
+        vec3(0.025, 0.03, 0.045),
+        uWinter
+    );
+
+    vec3 sunsetCloudColor = mix(
+        vec3(1.0, 0.55, 0.3),
+        vec3(0.40, 0.38, 0.37),
+        uWinter
+    );
 
       vec3 cloudColor = mix(
           nightCloudColor,
@@ -460,8 +506,10 @@ void main() {
       skyColor = mix(
           skyColor,
           cloudColor,
-          cloud * 0.9
+          cloud * mix(0.9, 1.0, uWinter)
       );
+      // add some additional darkness during winter
+      skyColor *= mix(1.0, 0.75, uWinter);
     }
 
     fragColor = vec4(skyColor, 1.0);
@@ -585,6 +633,32 @@ void main() {
 }
 `;
 
+// PARTICLES (snow, and later the fountain): every particle is drawn as a point (gl.POINTS),
+// a soft round dot
+const PARTICLE_VERTEX_SHADER = `#version 300 es
+in vec3 aPosition;
+uniform mat4 uModelView;
+uniform mat4 uProjection;
+uniform float uPointSize;
+void main() {
+  vec4 p = uModelView * vec4(aPosition, 1.0);
+  gl_Position = uProjection * p;
+  gl_PointSize = uPointSize / -p.z;     // closer particles are bigger
+}
+`;
+
+const PARTICLE_FRAGMENT_SHADER = `#version 300 es
+precision mediump float;
+uniform vec3 uColor;        // white for snow, light blue for water...
+uniform float uBrightness;  // darker at night
+out vec4 fragColor;
+void main() {
+  float d = length(gl_PointCoord - vec2(0.5));   // distance from the middle of the point
+  if (d > 0.5) discard;                          // cut the square point into a circle
+  fragColor = vec4(uColor * uBrightness, 1.0 - d * 2.0);   // see-through at the edge
+}
+`;
+
 // WebGL setup
 const canvas = document.getElementById("glcanvas");
 const gl = canvas.getContext("webgl2");
@@ -639,6 +713,19 @@ const glassProgram = createProgram(
     GLASS_FRAGMENT_SHADER
 );
 
+const particleProgram = createProgram(
+    PARTICLE_VERTEX_SHADER,
+    PARTICLE_FRAGMENT_SHADER
+);
+
+const particleUniforms = {
+  uModelView: gl.getUniformLocation(particleProgram, "uModelView"),
+  uProjection: gl.getUniformLocation(particleProgram, "uProjection"),
+  uPointSize: gl.getUniformLocation(particleProgram, "uPointSize"),
+  uColor: gl.getUniformLocation(particleProgram, "uColor"),
+  uBrightness: gl.getUniformLocation(particleProgram, "uBrightness")
+};
+
 gl.useProgram(program);
 
 const uModelView = gl.getUniformLocation(program, "uModelView");
@@ -655,6 +742,7 @@ const uLampStrength = gl.getUniformLocation(program, "uLampStrength");
 const uModel = gl.getUniformLocation(program, "uModel");
 const uLightSpaceMatrix = gl.getUniformLocation(program, "uLightSpaceMatrix");
 const uShadowMap = gl.getUniformLocation(program, "uShadowMap");
+const uShadowStrength = gl.getUniformLocation(program, "uShadowStrength");
 
 const starUniforms = {
   uModelView: gl.getUniformLocation(starProgram, "uModelView"),
@@ -674,6 +762,7 @@ const skyUniforms = {
   uDaylight: gl.getUniformLocation(skyProgram, "uDaylight"),
   uSunDirection: gl.getUniformLocation(skyProgram, "uSunDirection"),
   // cloud uniforms
+  uTime: gl.getUniformLocation(skyProgram, "uTime"),
   uCloudCoverage: gl.getUniformLocation(skyProgram, "uCloudCoverage"),
   uCloudSpeed: gl.getUniformLocation(skyProgram, "uCloudSpeed"),
 };
@@ -1040,6 +1129,60 @@ function updateLamps() {
   treeParts.lampGlow.color = [0.55 + 0.45 * strength, 0.55 + 0.42 * strength, 0.55 + 0.3 * strength];
 }
 
+// ---------- Particle systems (particles.js moves the particles, main.js draws them) ----------
+// Each system gets one buffer that is refilled every frame with the new positions.
+function createParticleMesh(system) {
+  system.vao = gl.createVertexArray();
+  gl.bindVertexArray(system.vao);
+  system.buffer = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, system.buffer);
+  gl.bufferData(gl.ARRAY_BUFFER, system.positions, gl.DYNAMIC_DRAW);   // DYNAMIC: it changes every frame
+  gl.vertexAttribPointer(ATTRIBUTES.aPosition, 3, gl.FLOAT, false, 0, 0);
+  gl.enableVertexAttribArray(ATTRIBUTES.aPosition);
+  gl.bindVertexArray(null);
+}
+
+// Draw any particle system (snow, fountain, ...) as soft round points
+function drawParticles(system) {
+  gl.useProgram(particleProgram);
+  gl.uniformMatrix4fv(particleUniforms.uModelView, false, multiply(view, rotation));   // particles are in world space, like the trees
+  gl.uniformMatrix4fv(particleUniforms.uProjection, false, projection);
+  gl.uniform1f(particleUniforms.uPointSize, system.size * canvas.height / (2 * Math.tan(Math.PI / 8)));
+  gl.uniform3fv(particleUniforms.uColor, system.color);
+  gl.uniform1f(particleUniforms.uBrightness, 0.5 + 0.5 * getDaylight());   // darker at night
+
+  // send the new positions to the GPU
+  gl.bindVertexArray(system.vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, system.buffer);
+  gl.bufferSubData(gl.ARRAY_BUFFER, 0, system.positions);
+
+  // see-through points: blend, and don't write depth so they don't block each other
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.depthMask(false);
+  gl.drawArrays(gl.POINTS, 0, system.count);
+  gl.depthMask(true);
+  gl.disable(gl.BLEND);
+
+  gl.bindVertexArray(null);
+  gl.useProgram(program);
+}
+
+const snow = createSnow(5000);
+createParticleMesh(snow);
+
+// ---------- Seasons: buttons in the top right corner (see index.html) ----------
+let snowing = false;   // summer is the default: no snow
+
+function setSeason(season) {
+  snowing = (season === "winter");
+  // the button of the season that is on gets the "active" style (blue border)
+  document.getElementById("summerBtn").classList.toggle("active", season === "summer");
+  document.getElementById("winterBtn").classList.toggle("active", season === "winter");
+}
+document.getElementById("summerBtn").addEventListener("click", () => setSeason("summer"));
+document.getElementById("winterBtn").addEventListener("click", () => setSeason("winter"));
+
 gl.enable(gl.DEPTH_TEST);
 gl.clearColor(0.53, 0.81, 0.92, 1.0);
 
@@ -1203,7 +1346,10 @@ function updateSunAndMoon(t) {
 function updateLighting() {
     const daylight = getDaylight();
 
-    const sunColor = [1.0, 1.0, 0.9];
+    const sunColor = snowing
+        ? [0.75, 0.80, 0.90]
+        : [1.0, 1.0, 0.9];
+
     const moonColor = [0.45, 0.55, 0.85];
 
     let lightPosition;
@@ -1222,6 +1368,11 @@ function updateLighting() {
         intensity = 0.18 * Math.min(1.0, moonPosition[1] / 20);
     }
 
+    // Clouds block most direct sunlight and moonlight
+    if (snowing) {
+        intensity *= 0.5;
+    }
+
     gl.uniform3fv(
         uLightDir,
         transformPoint(cameraTurn, lightPosition)
@@ -1229,6 +1380,10 @@ function updateLighting() {
 
     gl.uniform3fv(uLightColor, lightColor);
     gl.uniform1f(uLightIntensity, intensity);
+    gl.uniform1f(
+        uShadowStrength,
+        snowing ? 0.0 : 1.0
+    );
 }
 //creates a virtual camera that follows the direction of sun or moon and looks toward the center of environment
 function getLightSpaceMatrix() {
@@ -1358,8 +1513,24 @@ function drawSky(t) {
     );
     // cloud parameters
     gl.uniform1f(skyUniforms.uTime, t);
-    gl.uniform1f(skyUniforms.uCloudCoverage, 0.55);
-    gl.uniform1f(skyUniforms.uCloudSpeed, 0.04);
+
+    // Send the current season to the shader
+    gl.uniform1f(
+        skyUniforms.uWinter,
+        snowing ? 1.0 : 0.0
+    );
+
+    // Increase cloud coverage during winter
+    gl.uniform1f(
+        skyUniforms.uCloudCoverage,
+        snowing ? 0.97 : 0.55
+    );
+
+    // Stronger wind during winter
+    gl.uniform1f(
+        skyUniforms.uCloudSpeed,
+        snowing ? 0.08 : 0.04
+    );
 
     // World-space sun direction
     const length = Math.hypot(...sunPosition);
@@ -1400,6 +1571,7 @@ function drawSky(t) {
 
 function drawStars(t) {
 
+    if (snowing) return;
     // Stars gradually appear during sunset
     const visibility = 1.0 - getDaylight();
     if (visibility <= 0.01) {
@@ -1787,8 +1959,11 @@ const duck = createDuck(duckParts);
 
 
 // Render loop
+let lastTime = 0;
 function render(time) {
   const t = time / 1000;
+  const dt = Math.min(t - lastTime, 0.1);   // seconds since the last frame (capped if the tab was hidden)
+  lastTime = t;
 
 
   updateSunAndMoon(t);
@@ -1846,9 +2021,11 @@ function render(time) {
   gl.activeTexture(gl.TEXTURE0);
   for (const { mesh, texture, animatedTexture, mapping, offset } of objects) {
 
-    // Only show the sun during daytime
+    // Hide celestial objects during overcast winter weather
+    if (snowing && (mesh === sunMesh || mesh === moonMesh)) continue;
+
+    // Normal day/night visibility
     if (mesh === sunMesh && !isDaytime) continue;
-    // Only show the moon during nighttime
     if (mesh === moonMesh && isDaytime) continue;
     if (animatedTexture) updateAnimatedTexture(animatedTexture);
 
@@ -1881,6 +2058,12 @@ function render(time) {
 
   if(reflectionFrame++ % REFLECTION_UPDATE_EVERY === 0) updateReflectionCube(t);
   drawGlass();
+
+  // particle systems (particles.js)
+  if (snowing) {
+    updateSnow(snow, dt, t);
+    drawParticles(snow);
+  }
   
   requestAnimationFrame(render);
 }
