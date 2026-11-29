@@ -8,7 +8,7 @@
 // No WebGL here: main.js copies `positions` into a buffer and draws it with gl.POINTS.
 
 // ---------------------------------------------------------------- snow
-const SNOW_AREA = 60;     // flakes fall over x and z from -60 to 60
+const SNOW_AREA = 90;     // flakes fall over x and z from -60 to 60
 const SNOW_TOP = 40;      // and start up to this high
 
 function createSnow(count) {

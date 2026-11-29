@@ -15,6 +15,7 @@ out vec3 vNormal;
 out vec3 vTangent;
 out vec2 vTexCoord;
 out vec4 vLightSpacePosition;
+out vec3 vWorldPos;   // world-space position (snow patches)
 
 void main() {
 
@@ -26,6 +27,7 @@ void main() {
   vNormal = transpose(inverse(mv)) * aNormal;
 
   vLightSpacePosition = uLightSpaceMatrix * uModel * vec4(aPosition, 1.0);
+  vWorldPos = (uModel * vec4(aPosition, 1.0)).xyz;
 
   vTangent = mv * aTangent;
   vTexCoord = aTexCoord;
@@ -37,6 +39,7 @@ const FRAGMENT_SHADER = `#version 300 es
 precision highp float;
 
 in vec4 vLightSpacePosition;
+in vec3 vWorldPos;
 in vec3 vPosition;
 in vec3 vNormal;
 in vec3 vTangent;
@@ -59,9 +62,33 @@ uniform vec3 uLampPos[NUM_LAMPS];   // bulb positions (camera space)
 uniform vec3 uLampColor;            // warm yellow light
 uniform float uLampStrength;        // 0 = off (day), 1 = fully on (night)
 
+// WINTER: snow settles on everything that faces up
+uniform float uSnow;                // 0 = no snow (summer) ... 1 = fully covered (winter)
+uniform vec3 uUpDir;                // the world's "up" direction, in camera space
+uniform float uLeaves;              // aspen leaves left on the trees: 1 = all (summer) ... 0 = bare (winter)
+
 out vec4 fragColor;
 
 const float bumpScale = 3.0;
+
+// ---- snow helpers ----
+// hash: a random number 0..1 for every grid cell; vnoise: smooth random values in between
+float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vnoise(vec2 p) {
+  vec2 i = floor(p); vec2 f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
+             mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+// How much snow sticks here (0..1).
+//   facingUp: 1 = flat, 0 = wall.  amount: 0..1 (uSnow).  slopeK: how fast steep faces shed snow.
+//   The noise makes uneven, patchy edges instead of one clean line.
+//   amount 0: no snow at all.  ~0.15: first patches.  ~0.65: flat ground fully white.
+//   1: fir cones and gentle mountain slopes covered too.
+float snowCoverAt(vec3 pos, float facingUp, float amount, float slopeK) {
+  float nz = vnoise(pos.xz * 0.35) * 0.6 + vnoise(pos.xz * 1.7 + pos.y) * 0.4;
+  float s = amount * 1.9 - (1.0 - facingUp) * slopeK + (nz - 0.5) * 0.7 - 0.65;
+  return smoothstep(0.0, 0.25, s);
+}
 
 // convert RGB to luminance (Rec._601 standard, https://en.wikipedia.org/wiki/Rec._601)
 // or you can use a height map texture
@@ -97,8 +124,8 @@ float calculateShadow(vec4 lightSpacePosition, vec3 N, vec3 L) {
 
     // Prevent self-shadowing artifacts
     float bias = max(
-        0.0005 * (1.0 - dot(N, L)),
-        0.0001
+        0.002 * (1.0 - dot(N, L)),
+        0.0005
     );
 
     float shadow =
@@ -146,7 +173,10 @@ void main() {
     baseColor = uColor;
   } else if (uMapping == 5) {
     // Aspen leaves: texCoord.x is a random number for each leaf (see createLeafCluster),
-    // so every leaf gets its own shade of green
+    // so every leaf gets its own shade of green.
+    // WINTER: a leaf falls off when its random number is above uLeaves, so as uLeaves goes
+    // from 1 to 0 the leaves drop one by one until the tree is bare (discard = draw nothing)
+    if (vTexCoord.x >= uLeaves) discard;
     baseColor = mix(vec3(0.20, 0.40, 0.12), vec3(0.45, 0.62, 0.20), vTexCoord.x);
     n = vec3(0.0, 0.0, 1.0);
   } else if (uMapping == 6) {
@@ -159,7 +189,24 @@ void main() {
     baseColor = vec3(0.85, 0.65, 0.3);
   }
 
-  vec3 Ka = 0.2 * baseColor;
+  // SNOW COVER: snow sticks where the surface faces up (ground, roof, fir cones, mountain
+  // slopes) and slides off steep faces (walls, trunks, cliffs).
+  float facingUp = dot(normalize(vNormal), uUpDir);   // 1 = flat, 0 = wall
+  float snowCover;
+  if (uMapping == 5) {
+    // leaves face every way; thin leaves catch snow on either side, a bit less overall
+    snowCover = snowCoverAt(vWorldPos, abs(facingUp), uSnow * 0.8, 2.4) * 0.85;
+  } else {
+    snowCover = snowCoverAt(vWorldPos, facingUp, uSnow, 2.4);
+  }
+  // snow is a smooth white layer: it hides the color AND the bumps of the texture under it
+  //   the snow is a little uneven (drifts): its brightness varies slightly from place to place
+  float drift = 0.95 + 0.05 * vnoise(vWorldPos.xz * 0.8);
+  baseColor = mix(baseColor, vec3(0.95, 0.97, 1.0) * drift, snowCover);
+  n = normalize(mix(n, vec3(0.0, 0.0, 1.0), snowCover * 0.8));   // keep a hint of the bumps under the snow
+
+  // snow bounces light around, so its shadows are lighter (more ambient light)
+  vec3 Ka = mix(0.2, 0.45, snowCover) * baseColor;
   vec3 Kd = 0.8 * baseColor;
   vec3 Ks = vec3(0.5);
   float shininess = 32.0;
@@ -738,6 +785,9 @@ const uColor = gl.getUniformLocation(program, "uColor");
 const uLampPos = gl.getUniformLocation(program, "uLampPos");
 const uLampColor = gl.getUniformLocation(program, "uLampColor");
 const uLampStrength = gl.getUniformLocation(program, "uLampStrength");
+const uSnow = gl.getUniformLocation(program, "uSnow");
+const uUpDir = gl.getUniformLocation(program, "uUpDir");
+const uLeaves = gl.getUniformLocation(program, "uLeaves");
 
 const uModel = gl.getUniformLocation(program, "uModel");
 const uLightSpaceMatrix = gl.getUniformLocation(program, "uLightSpaceMatrix");
@@ -1174,11 +1224,18 @@ function drawParticles(system) {
   gl.useProgram(program);
 }
 
-const snow = createSnow(5000);
+const snow = createSnow(10000);   // bigger area, so more flakes
 createParticleMesh(snow);
 
 // ---------- Seasons: buttons in the top right corner (see index.html) ----------
 let snowing = false;   // summer is the default: no snow
+let snowAmount = 0;    // how much snow lies on the ground: 0 = none ... 1 = fully covered
+let leafAmount = 1;    // aspen leaves on the trees: 1 = all ... 0 = bare
+
+const SNOW_BUILD_SECONDS = 40;   // winter: seconds for the snow to fully build up
+const SNOW_MELT_SECONDS = 20;    // summer: seconds for it to melt away
+const LEAF_FALL_SECONDS = 15;    // winter: seconds for the aspens to drop all their leaves
+const LEAF_GROW_SECONDS = 15;    // summer: seconds for the leaves to grow back
 
 function setSeason(season) {
   snowing = (season === "winter");
@@ -1353,7 +1410,7 @@ function updateLighting() {
     const daylight = getDaylight();
 
     const sunColor = snowing
-        ? [0.75, 0.80, 0.90]
+        ? [0.90, 0.93, 1.0]
         : [1.0, 1.0, 0.9];
 
     const moonColor = [0.45, 0.55, 0.85];
@@ -1376,7 +1433,7 @@ function updateLighting() {
 
     // Clouds block most direct sunlight and moonlight
     if (snowing) {
-        intensity *= 0.5;
+        intensity *= 0.7;
     }
 
     gl.uniform3fv(
@@ -1390,6 +1447,9 @@ function updateLighting() {
         uShadowStrength,
         snowing ? 0.0 : 1.0
     );
+
+    // world "up" turned into camera space, for the snow cover (needed by the snow in the shader)
+    gl.uniform3fv(uUpDir, transformPoint(cameraTurn, [0, 1, 0]));
 }
 //creates a virtual camera that follows the direction of sun or moon and looks toward the center of environment
 function getLightSpaceMatrix() {
@@ -2023,6 +2083,21 @@ function render(time) {
   updateLighting();
 
   updateLamps();
+
+  // winter: snow builds up and the aspens lose their leaves; summer: the reverse.
+  // Each changes by a small steady step every frame (dt / seconds), then is kept between 0 and 1.
+  if (snowing) {
+    snowAmount += dt / SNOW_BUILD_SECONDS;
+    leafAmount -= dt / LEAF_FALL_SECONDS;
+  } else {
+    snowAmount -= dt / SNOW_MELT_SECONDS;
+    leafAmount += dt / LEAF_GROW_SECONDS;
+  }
+  snowAmount = Math.min(1, Math.max(0, snowAmount));
+  leafAmount = Math.min(1, Math.max(0, leafAmount));
+  gl.uniform1f(uSnow, snowAmount);
+  gl.uniform1f(uLeaves, leafAmount);
+
 
   gl.activeTexture(gl.TEXTURE0);
   for (const { mesh, texture, animatedTexture, mapping, offset } of objects) {
