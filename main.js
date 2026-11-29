@@ -1006,11 +1006,14 @@ const groundMesh = createMesh(createGround(90, PondRadius, 128, 40));
 const circularPavementMesh = createMesh(createCircularPavement(PondRadius+1, PondRadius+1+8, 128, 0.2));
 const grasslandMesh = createMesh(createGround(70, PondRadius+9, 128, 40));
 const house = createBuilding({width:20, depth:40, wallHeight:12, wallT:0.5, floorT:0.3,
-    roofT:0.4, overhang:1, windowsFront:1, windowsSide:2, windowW:8, windowH:8, sillH:1, uvScale:0.2});
+    roofT:0.4, overhang:1, windowsFront:1, windowsSide:2, windowW:8, windowH:8, sillH:1, uvScale:0.2,
+    chimneys:[{x:5, z:-10, w:2, d:2, h:5}, {x:-5, z:8, w:2, d:2, h:4},]});
 const wallMesh = createMesh(house.walls);
 const floorMesh = createMesh(house.floor);
 const roofMesh = createMesh(house.roof);
-const houseMeshes = new Set([wallMesh, floorMesh, roofMesh]);
+const chimneyMesh = createMesh(house.chimney);
+const flueMesh = createMesh(house.flue);
+const houseMeshes = new Set([wallMesh, floorMesh, roofMesh, chimneyMesh, flueMesh]);
 const glassMesh = createMesh(createWindowGlass(house.windows, 0.1, 0.02));
 const pondMesh = createMesh(createPond(128, 6, 6.5));
 const mountainMesh = createMesh(createMountain(150, 22, 180));
@@ -1045,6 +1048,7 @@ const moonTexture = loadTexture("images/moon.jpg");
 const wallTexture = loadTexture("images/wall.webp");
 const roofTexture = loadTexture("images/roof.avif");
 const floorTexture = loadTexture("images/roof.avif");
+const flueTexture = loadTexture("images/flue.jpg");
 
 const BUMP_MAPPING = 0, NORMAL_MAPPING = 1, EMISSIVE_MAPPING = 3;
 
@@ -1065,6 +1069,8 @@ const objects = [
   { mesh: wallMesh, texture: wallTexture, mapping: BUMP_MAPPING, offset: [-80, 0, -45] },
   { mesh: floorMesh, texture: floorTexture, mapping: BUMP_MAPPING, offset: [-80, 0, -45] },
   { mesh: roofMesh, texture: roofTexture, mapping: BUMP_MAPPING, offset: [-80, 0, -45] },
+  { mesh: chimneyMesh, texture: wallTexture, mapping: BUMP_MAPPING, offset: [-80, 0, -45] },
+  { mesh: flueMesh, texture: flueTexture, mapping: BUMP_MAPPING, offset: [-80, 0, -45] },
 //   { mesh: pondMesh, texture: waterTexture.texture, animatedTexture: waterTexture, mapping: BUMP_MAPPING, offset: [0, 0.2, 0] },
   { mesh: mountainMesh, texture: mountainTexture, mapping: BUMP_MAPPING, offset: [0, terrainHeight(0, -60)-2, -90] },
   { mesh: sunMesh, texture: sunTexture.texture, animatedTexture: sunTexture, mapping: EMISSIVE_MAPPING, offset: sunPosition },
