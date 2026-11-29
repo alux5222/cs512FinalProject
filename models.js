@@ -283,7 +283,6 @@ function createOctagon() {
     indices: new Uint16Array(indices)
   };
 }
-
 function createTorus(R, r, segMajor, segMinor) {
   //  vertex per (i, j) grid point → segMajor × segMinor vertices
   const positions = [];
@@ -449,18 +448,21 @@ function createPond(segments = 128, width = 6, depth = 4) {
             const angle = (i / segments) * Math.PI * 2;
 
             // Smooth, irregular shoreline
-            const irregularity =
-                1.0 +
-                0.10 * Math.sin(3.0 * angle) +
-                0.06 * Math.cos(2.0 * angle) +
-                0.035 * Math.sin(5.0 * angle) +
-                0.025 * Math.cos(7.0 * angle);
+            // const irregularity =
+            //     1.0 +
+            //     0.10 * Math.sin(3.0 * angle) +
+            //     0.06 * Math.cos(2.0 * angle) +
+            //     0.035 * Math.sin(5.0 * angle) +
+            //     0.025 * Math.cos(7.0 * angle);
 
-            const radius = r * irregularity;
+            // const radius = r * irregularity;
 
-            const x = width * radius * Math.cos(angle);
-            const z = depth * radius * Math.sin(angle);
+            // const x = width * radius * Math.cos(angle);
+            // const z = depth * radius * Math.sin(angle);
+const radius = r;
 
+const x = width * radius * Math.cos(angle);
+const z = depth * radius * Math.sin(angle);
             // Very subtle water surface movement
             const y =
                 0.025 * Math.sin(x * 1.2) *
@@ -1029,8 +1031,7 @@ function createWindowGlass(windows, thickness, grow)
   return finishMesh(mesh);
 }
 
-function createBuilding(o)
-{
+function createBuilding(o){
   const hw = o.width/2;
   const hd = o.depth/2;
   const wallBottom = o.floorT;
