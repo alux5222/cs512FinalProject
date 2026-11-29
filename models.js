@@ -283,6 +283,114 @@ function createOctagon() {
     indices: new Uint16Array(indices)
   };
 }
+function createTorus(R, r, segMajor, segMinor) {
+  //  vertex per (i, j) grid point → segMajor × segMinor vertices
+  const positions = [];
+  // Unit vector from tube center to surface point — needed for lighting
+  const colors = [];
+  // Each grid cell is a quad split into 2 triangles. The modulo wraps around so the ring closes seamlessly.
+  const indices = [];
+  const normals = [];
+  const tangents = [];
+  const texCoords = [];
+
+  // i moves around the large/main circle of the torus.
+  // j moves around the smaller tube of the torus.
+  // Together, i and j create a 2D grid of points
+  // that is wrapped into the shape of a torus.
+  for (let i = 0; i < segMajor; i++) {
+    for (let j = 0; j < segMinor; j++) {
+       // u = angle around the large/main ring.
+       // v = angle around the smaller tube.
+       // Math.PI * 2 = 360-degree.
+      const u = (i / segMajor) * Math.PI * 2;  
+      const v = (j / segMinor) * Math.PI * 2; 
+      
+      // cu and su describe the position around the circle torus.
+       // cv and sv describe the position around the radiouse.
+      const cu = Math.cos(u), su = Math.sin(u);
+      const cv = Math.cos(v), sv = Math.sin(v);
+
+      // The torus equation:
+      // x = (R + r*cos(v)) * cos(u)
+      // y = r*sin(v)
+      // z = (R + r*cos(v)) * sin(u)
+      // Position
+      positions.push(
+        (R + r * cv) * cu,
+        r * sv,
+        (R + r * cv) * su
+      );
+
+      // Normal
+      normals.push(
+        cv * cu,
+        sv,
+        cv * su
+      );
+
+      // Tangent: direction of increasing U
+      tangents.push(
+        -su,
+        0,
+        cu
+      );
+
+      // Texture coordinates
+      const texU = i / segMajor;
+      const texV = j / segMinor;
+
+      texCoords.push(texU, texV);
+
+      // Normal points outward from tube center to surface
+      // Tube center at ring distance R from origin:
+      const wave1 = Math.sin(u * 5.0 + v * 3.0);
+      const wave2 = Math.cos(u * 11.0 - v * 7.0) * 0.5;
+      
+      // Normalized heat intensity from 0.0 (charcoal) to 1.0 (white hot)
+      let heat = 0.5 + 0.5 * ((wave1 + wave2) / 1.5);
+      
+      // Boost heat on the inner ring of the torus for a dense core
+      heat = Math.min(1.0, heat * 1.15);
+
+      // Color mapping curve:
+      // Red rises fast (dominant warm base)
+      const red = Math.min(1.0, heat * 1.8); 
+      // Green rises exponentially (creates deep orange -> bright yellow)
+      const green = Math.pow(heat, 2.8); 
+      // Blue spikes only at peak temperatures (white-hot core)
+      const blue = Math.pow(heat, 7.0); 
+
+      colors.push(red, green, blue);
+    }
+  }
+
+  // Indices: each quad becomes two very small triangles
+  for (let i = 0; i < segMajor; i++) {
+    for (let j = 0; j < segMinor; j++) {
+      // a,b,c are the vertex that make the triangles
+      const a = i * segMinor + j;
+      const b = i * segMinor + (j + 1) % segMinor;
+      const c = ((i + 1) % segMajor) * segMinor + j;
+      // d is the diagonal vertex of the quad
+      const d = ((i + 1) % segMajor) * segMinor + (j + 1) % segMinor;
+
+      // 1st triangle
+      indices.push(a, b, c);
+      // 2nd triangle
+      indices.push(b, d, c);
+    }
+  }
+
+  return {
+    positions: new Float32Array(positions),
+    normals: new Float32Array(normals),
+    tangents: new Float32Array(tangents),
+    texCoords: new Float32Array(texCoords),
+    colors: new Float32Array(colors),
+    indices: new Uint16Array(indices)
+  };
+}
 function createDisk(segments = 64) {
     const positions = [0, 0, 0];
     const normals = [0, 1, 0];
@@ -928,9 +1036,12 @@ function createBuilding(o){
   const hd = o.depth/2;
   const wallBottom = o.floorT;
   const wallTop  = o.floorT + o.wallHeight;
+  const roofTop = wallTop + o.roofT;
 
   const walls = newMesh(), floor = newMesh(), roof = newMesh();
+  const chimney = newMesh(), flue = newMesh();
   const windows = [];
+  const chimneyTops = [];
 
   //front and back
   addWall(walls, windows, true, -hw, hw, hd-o.wallT, hd, wallBottom, wallTop, 
@@ -950,7 +1061,127 @@ function createBuilding(o){
   //roof
   addBox(roof, -hw-o.overhang, wallTop, -hd-o.overhang, hw+o.overhang, wallTop+o.roofT, hd+o.overhang, o.uvScale);
 
-  return {walls:finishMesh(walls), floor:finishMesh(floor), roof:finishMesh(roof), windows};
+  //chimney
+  for(const c of (o.chimneys || []))
+  {
+    const x0 = c.x - c.w/2, x1 = c.x + c.w/2;
+    const z0 = c.z - c.d/2, z1 = c.z + c.d/2;
+    const top = roofTop + c.h;
+
+    addBox(chimney, x0, wallTop, z0, x1, top, z1, o.uvScale);
+    addBox(chimney, x0-0.15, top, z0-0.15, x1+0.15, top+0.25, z1+0.15, o.uvScale);
+    addBox(flue, x0+0.15, top+0.25, z0+0.15, x1-0.15, top+0.27, z1-0.15, 1);
+
+    chimneyTops.push([c.x, top+0.27, c.z]);
+  }
+
+  return {walls:finishMesh(walls), floor:finishMesh(floor), roof:finishMesh(roof), chimney:finishMesh(chimney), flue: finishMesh(flue), chimneyTops, windows};
+}
+
+function createDuck(duckParts)
+{
+  const wing = s=> ({
+    name: s>0? "wingL":"wingR",
+    part: duckParts.wing,
+    joint: [0.5*s, 0.12, 0.3],
+    offset: [0.03*s, -0.02, -0.42],
+    tilt: [90, 0, 0],
+    scale: [0.07, 0.62, 0.28],
+  });
+
+  const leg = s=>({
+    name: s>0? "legL":"legR",
+    part: duckParts.leg,
+    joint: [0.25*s, -0.33, -0.15],
+    offset: [0.0, -0.12, 0.0],
+    scale: [0.06, 0.12, 0.06],
+    children: [{
+      name: s>0? "shinL":"shinR",
+      part: duckParts.leg,
+      joint: [0.0, -0.22, 0.0],
+      offset: [0.0, -0.10, 0.0],
+      scale: [0.045, 0.10, 0.045],
+      children:[{
+        name: s>0? "footL":"footR",
+        part: duckParts.foot,
+        joint: [0.0, -0.19, 0.0],
+        offset: [0.0, 0.0, 0.26],
+        tilt: [-90, 0, 0],
+        scale: [0.17, 0.26, 0.012],
+      }],
+    }],
+  });
+
+  const eye = s=> ({
+    name: s>0? "eyeL":"eyeR",
+    part: duckParts.eye,
+    joint: [0.21*s, 0.075, 0.20],
+    angles: [0, 0.75*s, 0],
+    scale: [0.065, 0.065, 0.065],
+  });
+
+  return {
+    position: [20, 0.8, 0],
+    heading: 0,
+    scale: 1,
+    body: {
+      name: "body",
+      part: duckParts.body,
+      tilt: [90, 0, 0],
+      scale: [0.55, 0.85, 0.45],
+      children : [
+        {
+          name: "neck",
+          part: duckParts.neck,
+          joint: [0.0, 0.28, 0.62],
+          angles: [25, 0.0, 0.0],
+          offset: [0, 0.38, 0],
+          scale: [0.17, 0.38, 0.17],
+          children: [
+            {
+              name: "ring",
+              part: duckParts.ring,
+              joint: [0, 0.5, 0],
+              scale: [0.19, 0.19, 0.19],
+            },
+            {
+              name: "head",
+              part: duckParts.head,
+              joint: [0.0, 0.74, 0.0],
+              angles: [-25, 0.0, 0.0],
+              offset: [0, 0.1, 0.06],
+              scale: [0.28, 0.27, 0.33],
+              children: [
+                {
+                  name: "upperBill",
+                  part: duckParts.bill,
+                  joint: [0.0, -0.02, 0.27],
+                  offset: [0, 0, 0.15],
+                  scale: [0.14, 0.04, 0.24],
+                },
+                {
+                  name: "lowerBill",
+                  part: duckParts.bill,
+                  joint: [0.0, -0.07, 0.27],
+                  offset: [0, 0, 0.13],
+                  scale: [0.11, 0.03, 0.20],
+                },
+                eye(1), eye(-1),
+              ],
+            },
+          ],
+        },
+        {
+          name: "tail",
+          part: duckParts.tail,
+          joint: [0, 0.1, -0.78],
+          tilt: [-65, 0, 0],
+          scale: [0.26, 0.45, 0.1],
+        },
+        wing(1), wing(-1), leg(1), leg(-1),
+      ],
+    },
+  };
 }
 
 function createStars(count = 1500, radius = 130) {
@@ -1015,4 +1246,4 @@ function cubeProjection(near, far)
 const REFLECTION_PROJECTION = cubeProjection(0.1, 3000);
 const IDENTITY = [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1];
 
-const reflectionCenter = [ -80, 0+0.3+1+2.5, -45];
+const reflectionCenter = [ -80, 0+0.3+1+4, -45];

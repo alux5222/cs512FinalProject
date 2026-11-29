@@ -16,6 +16,7 @@ out vec3 vNormal;
 out vec3 vTangent;
 out vec2 vTexCoord;
 out vec4 vLightSpacePosition;
+out vec3 vWorldPos;   // world-space position (snow patches)
 
 void main() {
 
@@ -27,6 +28,7 @@ void main() {
   vNormal = transpose(inverse(mv)) * aNormal;
 
   vLightSpacePosition = uLightSpaceMatrix * uModel * vec4(aPosition, 1.0);
+  vWorldPos = (uModel * vec4(aPosition, 1.0)).xyz;
 
   vTangent = mv * aTangent;
   vTexCoord = aTexCoord;
@@ -38,12 +40,14 @@ const FRAGMENT_SHADER = `#version 300 es
 precision highp float;
 
 in vec4 vLightSpacePosition;
+in vec3 vWorldPos;
 in vec3 vPosition;
 in vec3 vNormal;
 in vec3 vTangent;
 in vec2 vTexCoord;
 
 uniform highp sampler2D uShadowMap;
+uniform float uShadowStrength;
 uniform vec3 uLightDir;
 uniform sampler2D uTexture;
 uniform int uMapping;  // 0 = bump mapping, 1 = normal mapping, 2 = solid color, 3 = animated texture, 4 = glowing color (lamps), 5 = aspen leaves, 6 = aspen bark
@@ -61,9 +65,33 @@ uniform vec3 uLampPos[NUM_LAMPS];   // bulb positions (camera space)
 uniform vec3 uLampColor;            // warm yellow light
 uniform float uLampStrength;        // 0 = off (day), 1 = fully on (night)
 
+// WINTER: snow settles on everything that faces up
+uniform float uSnow;                // 0 = no snow (summer) ... 1 = fully covered (winter)
+uniform vec3 uUpDir;                // the world's "up" direction, in camera space
+uniform float uLeaves;              // aspen leaves left on the trees: 1 = all (summer) ... 0 = bare (winter)
+
 out vec4 fragColor;
 
 const float bumpScale = 3.0;
+
+// ---- snow helpers ----
+// hash: a random number 0..1 for every grid cell; vnoise: smooth random values in between
+float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vnoise(vec2 p) {
+  vec2 i = floor(p); vec2 f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
+             mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+// How much snow sticks here (0..1).
+//   facingUp: 1 = flat, 0 = wall.  amount: 0..1 (uSnow).  slopeK: how fast steep faces shed snow.
+//   The noise makes uneven, patchy edges instead of one clean line.
+//   amount 0: no snow at all.  ~0.15: first patches.  ~0.65: flat ground fully white.
+//   1: fir cones and gentle mountain slopes covered too.
+float snowCoverAt(vec3 pos, float facingUp, float amount, float slopeK) {
+  float nz = vnoise(pos.xz * 0.35) * 0.6 + vnoise(pos.xz * 1.7 + pos.y) * 0.4;
+  float s = amount * 1.9 - (1.0 - facingUp) * slopeK + (nz - 0.5) * 0.7 - 0.65;
+  return smoothstep(0.0, 0.25, s);
+}
 
 // convert RGB to luminance (Rec._601 standard, https://en.wikipedia.org/wiki/Rec._601)
 // or you can use a height map texture
@@ -99,8 +127,8 @@ float calculateShadow(vec4 lightSpacePosition, vec3 N, vec3 L) {
 
     // Prevent self-shadowing artifacts
     float bias = max(
-        0.0005 * (1.0 - dot(N, L)),
-        0.0001
+        0.002 * (1.0 - dot(N, L)),
+        0.0005
     );
     float shadow =currentDepth - bias > closestDepth ? 1.0 : 0.0;
     return shadow;
@@ -261,10 +289,61 @@ void main() {
         baseColor = vec3(0.85, 0.65, 0.3);
     }
 
-    vec3 Ka = 0.2 * baseColor;
-    vec3 Kd = 0.8 * baseColor;
-    vec3 Ks = vec3(0.5);
-    float shininess = 32.0;
+    // vec3 Ka = 0.2 * baseColor;
+    // vec3 Kd = 0.8 * baseColor;
+    // vec3 Ks = vec3(0.5);
+    // float shininess = 32.0;
+  if (uMapping == 0) {
+    // Bump mapping: tilt the normal against the gradient of the height field
+    vec2 du = vec2(1.0 / float(textureSize(uTexture, 0).x), 0.0);
+    vec2 dv = vec2(0.0, 1.0 / float(textureSize(uTexture, 0).y));
+    float dhdu = (height(vTexCoord + du) - height(vTexCoord - du)) * 0.5;
+    float dhdv = (height(vTexCoord + dv) - height(vTexCoord - dv)) * 0.5;
+    n = normalize(vec3(-bumpScale * dhdu, -bumpScale * dhdv, 1.0));
+    baseColor = texture(uTexture, vTexCoord).rgb;
+    } else if (uMapping == 2) {
+    // Solid color (fir needles, lamp poles)
+    n = vec3(0.0, 0.0, 1.0);
+    baseColor = uColor;
+  } else if (uMapping == 5) {
+    // Aspen leaves: texCoord.x is a random number for each leaf (see createLeafCluster),
+    // so every leaf gets its own shade of green.
+    // WINTER: a leaf falls off when its random number is above uLeaves, so as uLeaves goes
+    // from 1 to 0 the leaves drop one by one until the tree is bare (discard = draw nothing)
+    if (vTexCoord.x >= uLeaves) discard;
+    baseColor = mix(vec3(0.20, 0.40, 0.12), vec3(0.45, 0.62, 0.20), vTexCoord.x);
+    n = vec3(0.0, 0.0, 1.0);
+  } else if (uMapping == 6) {
+    // Aspen bark: plain texture 
+    baseColor = texture(uTexture, vTexCoord).rgb;
+    n = vec3(0.0, 0.0, 1.0);
+  } else {
+    // Normal mapping: the texture stores the tangent-space normal in [0, 1]
+    n = normalize(texture(uTexture, vTexCoord).rgb * 2.0 - 1.0);
+    baseColor = vec3(0.85, 0.65, 0.3);
+  }
+
+  // SNOW COVER: snow sticks where the surface faces up (ground, roof, fir cones, mountain
+  // slopes) and slides off steep faces (walls, trunks, cliffs).
+  float facingUp = dot(normalize(vNormal), uUpDir);   // 1 = flat, 0 = wall
+  float snowCover;
+  if (uMapping == 5) {
+    // leaves face every way; thin leaves catch snow on either side, a bit less overall
+    snowCover = snowCoverAt(vWorldPos, abs(facingUp), uSnow * 0.8, 2.4) * 0.85;
+  } else {
+    snowCover = snowCoverAt(vWorldPos, facingUp, uSnow, 2.4);
+  }
+  // snow is a smooth white layer: it hides the color AND the bumps of the texture under it
+  //   the snow is a little uneven (drifts): its brightness varies slightly from place to place
+  float drift = 0.95 + 0.05 * vnoise(vWorldPos.xz * 0.8);
+  baseColor = mix(baseColor, vec3(0.95, 0.97, 1.0) * drift, snowCover);
+  n = normalize(mix(n, vec3(0.0, 0.0, 1.0), snowCover * 0.8));   // keep a hint of the bumps under the snow
+
+  // snow bounces light around, so its shadows are lighter (more ambient light)
+  vec3 Ka = mix(0.2, 0.45, snowCover) * baseColor;
+  vec3 Kd = 0.8 * baseColor;
+  vec3 Ks = vec3(0.5);
+  float shininess = 32.0;
 
     N = normalize(TBN * n);
     vec3 L = normalize(uLightDir);
@@ -298,7 +377,11 @@ void main() {
 
     float shadow = calculateShadow(vLightSpacePosition, N, L);
 
-    fragColor = vec4(ambient + (1.0 - shadow) * (diffuse + specular) + lampLight * uLampStrength, 1.0);
+  // Reduce directional shadows during overcast weather
+  shadow *= uShadowStrength;
+
+
+  fragColor = vec4(ambient + (1.0 - shadow) * (diffuse + specular) + lampLight * uLampStrength, 1.0);
 }
 `;
 // STAR Vertex Shader
@@ -404,6 +487,7 @@ uniform vec3 uSunDirection;
 uniform float uTime;
 uniform float uCloudCoverage;
 uniform float uCloudSpeed;
+uniform float uWinter;
 
 out vec4 fragColor;
 
@@ -452,52 +536,215 @@ void main() {
     // 0 at the horizon, 1 directly overhead
     float height = clamp(direction.y, 0.0, 1.0);
 
-    // Daytime colors
-    vec3 dayHorizon = vec3(0.75, 0.88, 0.98);
-    vec3 dayZenith = vec3(0.10, 0.35, 0.75);
+    // Summer and winter daytime colors
+    vec3 dayHorizon = mix(
+        vec3(0.75, 0.88, 0.98), //summer
+        vec3(0.20, 0.21, 0.25), //winter
+        uWinter
+    );
+
+    vec3 dayZenith = mix(
+        vec3(0.10, 0.35, 0.75),
+        vec3(0.12, 0.14, 0.18),
+        uWinter
+    );
 
     // Nighttime colors
-    vec3 nightHorizon = vec3(0.04, 0.06, 0.14);
-    vec3 nightZenith = vec3(0.005, 0.01, 0.04);
-    // Sunrise and sunset color
-    vec3 sunsetHorizon = vec3(1.0, 0.35, 0.08);
-    vec3 horizon = mix(nightHorizon, dayHorizon, uDaylight);
-    vec3 zenith = mix(nightZenith, dayZenith, uDaylight);
+    vec3 nightHorizon = mix(
+        vec3(0.04, 0.06, 0.14),
+        vec3(0.04, 0.05, 0.07),
+        uWinter
+    );
+
+    vec3 nightZenith = mix(
+        vec3(0.005, 0.01, 0.04),
+        vec3(0.015, 0.02, 0.03),
+        uWinter
+    );
+
+    // Sunrise and sunset colors
+    vec3 sunsetHorizon = mix(
+        vec3(1.0, 0.35, 0.08),
+        vec3(0.48, 0.45, 0.43),
+        uWinter
+    );
+
+    vec3 horizon = mix(
+        nightHorizon,
+        dayHorizon,
+        uDaylight
+    );
+
+    vec3 zenith = mix(
+        nightZenith,
+        dayZenith,
+        uDaylight
+    );
+
     // Sunrise and sunset intensity
     float twilight = 1.0 - smoothstep(0.0, 0.35, abs(uSunDirection.y));
     // Concentrate sunset colors toward the sun
     float sunFacing = max(dot(direction, uSunDirection), 0.0);
     horizon = mix(horizon, sunsetHorizon, twilight * pow(sunFacing, 2.0));
     // Atmospheric gradient
-    vec3 skyColor = mix(horizon, zenith, pow(height, 0.6));
+    vec3 skyColor = mix(
+        horizon,
+        zenith,
+        pow(height, 0.6)
+    );
+
+    //make the winter sky darker
+    float horizonDarkening = 1.0 - 0.60 * uWinter * (1.0 - height);
+    skyColor *= horizonDarkening;
+
     // Only generate clouds above the horizon
     if (direction.y > 0.0) {
-        // Project the viewing direction onto a cloud layer
-        vec2 cloudUV = direction.xz / max(direction.y, 0.08);
-        // Cloud formation scale
-        cloudUV *= 1.5;
-        // Animate clouds using wind
-        cloudUV += vec2(uTime * uCloudSpeed, uTime * uCloudSpeed * 0.3);
-        // Generate procedural cloud density
-        float cloudNoise = fbm(cloudUV);
-        // Convert noise into cloud formations
-        float cloud = smoothstep(1.0 - uCloudCoverage,1.0 - uCloudCoverage + 0.15,cloudNoise);
-        // Fade clouds near the horizon
-        cloud *= smoothstep(0.03, 0.15, direction.y);
-        // Cloud colors
-        vec3 dayCloudColor = vec3(0.98, 0.98, 1.0);
-        vec3 nightCloudColor = vec3(0.06, 0.07, 0.12);
-        vec3 sunsetCloudColor = vec3(1.0, 0.55, 0.3);
-        vec3 cloudColor = mix(nightCloudColor, dayCloudColor, uDaylight);
-        // Warm cloud colors near sunrise and sunset
-        cloudColor = mix(cloudColor, sunsetCloudColor, twilight * sunFacing * 0.8);
-        // Simulate variations in cloud density
-        cloudColor *= 0.75 + 0.25 * cloudNoise;
-        // Blend clouds with atmospheric sky
-        skyColor = mix(skyColor, cloudColor, cloud * 0.9);
+
+      // Project the viewing direction onto a cloud layer
+      vec2 cloudUV =
+          direction.xz / max(direction.y, 0.08);
+
+      // Cloud formation scale
+      cloudUV *= 1.5;
+
+      // Animate clouds using wind
+      cloudUV += vec2(
+          uTime * uCloudSpeed,
+          uTime * uCloudSpeed * 0.3
+      );
+
+      // Generate procedural cloud density
+      float cloudNoise = fbm(cloudUV);
+
+      // Convert noise into cloud formations
+      float cloud = smoothstep(
+          1.0 - uCloudCoverage,
+          1.0 - uCloudCoverage + 0.15,
+          cloudNoise
+      );
+
+      // Fade clouds near the horizon
+      cloud *= smoothstep(
+          0.03, 0.15, direction.y
+      );
+
+      // Cloud colors
+    vec3 dayCloudColor = mix(
+        vec3(0.98, 0.98, 1.0),  //summer
+        vec3(0.16, 0.18, 0.21), //cwinter
+        uWinter
+    );
+
+    vec3 nightCloudColor = mix(
+        vec3(0.06, 0.07, 0.12),
+        vec3(0.025, 0.03, 0.045),
+        uWinter
+    );
+
+    vec3 sunsetCloudColor = mix(
+        vec3(1.0, 0.55, 0.3),
+        vec3(0.40, 0.38, 0.37),
+        uWinter
+    );
+
+      vec3 cloudColor = mix(
+          nightCloudColor,
+          dayCloudColor,
+          uDaylight
+      );
+
+      // Warm cloud colors near sunrise and sunset
+      cloudColor = mix(
+          cloudColor,
+          sunsetCloudColor,
+          twilight * sunFacing * 0.8
+      );
+
+      // Simulate variations in cloud density
+      cloudColor *= 0.75 + 0.25 * cloudNoise;
+
+      // Blend clouds with atmospheric sky
+      skyColor = mix(
+          skyColor,
+          cloudColor,
+          cloud * mix(0.9, 1.0, uWinter)
+      );
+      // add some additional darkness during winter
+      skyColor *= mix(1.0, 0.75, uWinter);
     }
     fragColor = vec4(skyColor, 1.0);
-}`;
+}
+`;
+
+const DUCK_EYE_VERTEX_SHADER = `#version 300 es
+in vec3 aPosition;
+in vec3 aNormal;
+
+uniform mat4 uModelView;
+uniform mat4 uProjection;
+
+out vec3 vPosition;
+out vec3 vNormal;
+out vec3 vLocal;
+
+void main() {
+
+  vec4 p = uModelView * vec4(aPosition, 1.0);
+  vPosition = p.xyz;
+  vNormal = mat3(uModelView) * aNormal;
+  vLocal = normalize(aPosition);
+  gl_Position = uProjection * p;
+}
+`;
+
+const DUCK_EYE_FRAGMENT_SHADER = `#version 300 es
+precision highp float;
+
+in vec3 vPosition;
+in vec3 vNormal;
+in vec3 vLocal;
+
+uniform mat4 uCameraTurn;
+uniform samplerCube uEnvMap;
+uniform float uDaylight;
+uniform vec3 uLightDir;
+uniform vec3 uLightColor;
+uniform float uLightStrength;
+
+out vec4 fragColor;
+
+const vec3 Ka = vec3(0.015, 0.011, 0.008);
+const vec3 Ks = vec3(1.0, 1.0, 1.0);
+const float shininess = 200.0;
+const float highlightGain = 4.0;
+const float reflectionGain = 2.0;
+
+void main() {
+  vec3 N = normalize(vNormal);
+  vec3 V = normalize(-vPosition);
+  vec3 R = reflect(-V, N);
+  vec3 L = normalize(mat3(uCameraTurn)*uLightDir);
+
+  float g = vLocal.z;
+  float irisMask = smoothstep(0.7, 0.76, g);
+  float pupilMask = smoothstep(0.92, 0.94, g);
+  vec3 Kd = mix(vec3(0.045, 0.03, 0.022), vec3(0.28, 0.15, 0.05), irisMask);
+  Kd = mix(Kd, vec3(0.0), pupilMask);
+
+  vec3 base = Ka * (0.4 + 0.6 * uDaylight) + Kd * uLightColor * max(dot(N, L), 0.0) * uLightStrength;
+
+  vec3 worldR = transpose(mat3(uCameraTurn))*R;
+  vec3 environment = texture(uEnvMap, worldR).rgb;
+  float frensel = 0.05 + 0.95 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
+  vec3 reflection = environment * frensel * reflectionGain;
+
+  float glint = pow(max(dot(R, L), 0.0), shininess) * uLightStrength;
+  vec3 highlight = Ks * uLightColor * glint * highlightGain;
+
+  fragColor = vec4(base + reflection + highlight, 1.0);
+}
+`;
+
 const GLASS_VERTEX_SHADER = `#version 300 es
 in vec3 aPosition;
 in vec3 aNormal;
@@ -532,9 +779,10 @@ void main() {
   vec3 worldR = transpose(mat3(uCameraTurn))*R;
   vec3 reflection = texture(uEnvMap, worldR).rgb;
   float frensel = pow(1.0 - max(dot(N, -I), 0.0), 4.0);
-  vec3 tint = vec3(0.10, 0.18, 0.22) * (0.3+0.7*uDaylight);
-  vec3 color = mix(tint, reflection, mix(0.1, 1.0, frensel));
-  float alpha = mix(0.2, 0.95, frensel);
+  vec3 tint = vec3(0.15, 0.2, 0.2) * (0.3+0.7*uDaylight);
+
+  vec3 color = mix(tint, reflection, mix(0.8, 1.0, frensel));
+  float alpha = mix(0.08, 0.95, frensel);
   fragColor = vec4(color, alpha);
 }`;
 const FOUNTAIN_VERTEX_SHADER = `#version 300 es
@@ -646,6 +894,32 @@ void main() {
     vec3 waterColor = mix(vec3(0.30, 0.65, 0.85),vec3(0.85, 0.96, 1.0),highlight);
     fragColor = vec4(waterColor, alpha);
 }`;
+// PARTICLES (snow, and later the fountain): every particle is drawn as a point (gl.POINTS),
+// a soft round dot
+const PARTICLE_VERTEX_SHADER = `#version 300 es
+in vec3 aPosition;
+uniform mat4 uModelView;
+uniform mat4 uProjection;
+uniform float uPointSize;
+void main() {
+  vec4 p = uModelView * vec4(aPosition, 1.0);
+  gl_Position = uProjection * p;
+  gl_PointSize = uPointSize / -p.z;     // closer particles are bigger
+}
+`;
+
+const PARTICLE_FRAGMENT_SHADER = `#version 300 es
+precision mediump float;
+uniform vec3 uColor;        // white for snow, light blue for water...
+uniform float uBrightness;  // darker at night
+out vec4 fragColor;
+void main() {
+  float d = length(gl_PointCoord - vec2(0.5));   // distance from the middle of the point
+  if (d > 0.5) discard;                          // cut the square point into a circle
+  fragColor = vec4(uColor * uBrightness, 1.0 - d * 2.0);   // see-through at the edge
+}
+`;
+
 // WebGL setup
 const canvas = document.getElementById("glcanvas");
 const gl = canvas.getContext("webgl2");
@@ -667,11 +941,50 @@ function createProgram(vsSource, fsSource) {
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
   return prog;
 }
-const program = createProgram(VERTEX_SHADER,FRAGMENT_SHADER);
-const starProgram = createProgram(STAR_VERTEX_SHADER,STAR_FRAGMENT_SHADER);
-const shadowProgram = createProgram(SHADOW_VERTEX_SHADER,SHADOW_FRAGMENT_SHADER);
-const skyProgram = createProgram(SKY_VERTEX_SHADER,SKY_FRAGMENT_SHADER);
-const glassProgram = createProgram(GLASS_VERTEX_SHADER,GLASS_FRAGMENT_SHADER);
+
+const program = createProgram(
+    VERTEX_SHADER,
+    FRAGMENT_SHADER
+);
+
+const starProgram = createProgram(
+    STAR_VERTEX_SHADER,
+    STAR_FRAGMENT_SHADER
+);
+
+const shadowProgram = createProgram(
+    SHADOW_VERTEX_SHADER,
+    SHADOW_FRAGMENT_SHADER
+);
+
+const skyProgram = createProgram(
+    SKY_VERTEX_SHADER,
+    SKY_FRAGMENT_SHADER
+);
+
+const duckEyeProgram = createProgram(
+    DUCK_EYE_VERTEX_SHADER,
+    DUCK_EYE_FRAGMENT_SHADER
+);
+
+const glassProgram = createProgram(
+    GLASS_VERTEX_SHADER,
+    GLASS_FRAGMENT_SHADER
+);
+
+const particleProgram = createProgram(
+    PARTICLE_VERTEX_SHADER,
+    PARTICLE_FRAGMENT_SHADER
+);
+
+const particleUniforms = {
+  uModelView: gl.getUniformLocation(particleProgram, "uModelView"),
+  uProjection: gl.getUniformLocation(particleProgram, "uProjection"),
+  uPointSize: gl.getUniformLocation(particleProgram, "uPointSize"),
+  uColor: gl.getUniformLocation(particleProgram, "uColor"),
+  uBrightness: gl.getUniformLocation(particleProgram, "uBrightness")
+};
+
 gl.useProgram(program);
 const uModelView = gl.getUniformLocation(program, "uModelView");
 const uProjection = gl.getUniformLocation(program, "uProjection");
@@ -683,22 +996,53 @@ const uColor = gl.getUniformLocation(program, "uColor");
 const uLampPos = gl.getUniformLocation(program, "uLampPos");
 const uLampColor = gl.getUniformLocation(program, "uLampColor");
 const uLampStrength = gl.getUniformLocation(program, "uLampStrength");
-const uModel = gl.getUniformLocation(program, "uModel");
-const uLightSpaceMatrix = gl.getUniformLocation(program, "uLightSpaceMatrix");
-const uShadowMap = gl.getUniformLocation(program, "uShadowMap");
 const uTime = gl.getUniformLocation(program,"uTime");
 const uWaterColor = gl.getUniformLocation(program,"uWaterColor");
 const starUniforms = {uModelView: gl.getUniformLocation(starProgram, "uModelView"),uProjection: gl.getUniformLocation(starProgram, "uProjection"),uTime: gl.getUniformLocation(starProgram, "uTime"),uVisibility: gl.getUniformLocation(starProgram, "uVisibility")};
 const shadowUniforms = {uLightSpaceMatrix: gl.getUniformLocation(shadowProgram, "uLightSpaceMatrix"),uModel: gl.getUniformLocation(shadowProgram, "uModel")};
+const uSnow = gl.getUniformLocation(program, "uSnow");
+const uUpDir = gl.getUniformLocation(program, "uUpDir");
+const uLeaves = gl.getUniformLocation(program, "uLeaves");
+
+const uModel = gl.getUniformLocation(program, "uModel");
+const uLightSpaceMatrix = gl.getUniformLocation(program, "uLightSpaceMatrix");
+const uShadowMap = gl.getUniformLocation(program, "uShadowMap");
+const uShadowStrength = gl.getUniformLocation(program, "uShadowStrength");
+
+// const starUniforms = {
+//   uModelView: gl.getUniformLocation(starProgram, "uModelView"),
+//   uProjection: gl.getUniformLocation(starProgram, "uProjection"),
+//   uTime: gl.getUniformLocation(starProgram, "uTime"),
+//   uVisibility: gl.getUniformLocation(starProgram, "uVisibility")
+// };
+
+// const shadowUniforms = {
+//   uLightSpaceMatrix: gl.getUniformLocation(shadowProgram, "uLightSpaceMatrix"),
+//   uModel: gl.getUniformLocation(shadowProgram, "uModel")
+// };
+
 const skyUniforms = {
   uModelView: gl.getUniformLocation(skyProgram, "uModelView"),
   uProjection: gl.getUniformLocation(skyProgram, "uProjection"),
   uDaylight: gl.getUniformLocation(skyProgram, "uDaylight"),
   uSunDirection: gl.getUniformLocation(skyProgram, "uSunDirection"),
   // cloud uniforms
+  uTime: gl.getUniformLocation(skyProgram, "uTime"),
   uCloudCoverage: gl.getUniformLocation(skyProgram, "uCloudCoverage"),
   uCloudSpeed: gl.getUniformLocation(skyProgram, "uCloudSpeed"),
 };
+
+const duckEyeUniforms = {
+    uModelView: gl.getUniformLocation(duckEyeProgram, "uModelView"),
+    uProjection: gl.getUniformLocation(duckEyeProgram, "uProjection"),
+    uCameraTurn: gl.getUniformLocation(duckEyeProgram, "uCameraTurn"),
+    uEnvMap: gl.getUniformLocation(duckEyeProgram, "uEnvMap"),
+    uDaylight: gl.getUniformLocation(duckEyeProgram, "uDaylight"),
+    uLightDir: gl.getUniformLocation(duckEyeProgram, "uLightDir"),
+    uLightStrength: gl.getUniformLocation(duckEyeProgram, "uLightStrength"),
+    uLightColor: gl.getUniformLocation(duckEyeProgram, "uLightColor"),
+};
+
 const glassUniforms = {
     uModelView: gl.getUniformLocation(glassProgram, "uModelView"),
     uProjection: gl.getUniformLocation(glassProgram, "uProjection"),
@@ -838,12 +1182,15 @@ const PondRadius = 15;
 const groundMesh = createMesh(createGround(90, PondRadius, 128, 40));
 const circularPavementMesh = createMesh(createCircularPavement(PondRadius+1, PondRadius+1+8, 128, 0.2));
 const grasslandMesh = createMesh(createGround(70, PondRadius+9, 128, 40));
-const house = createBuilding({width:20, depth:50, wallHeight:16, wallT:0.5, floorT:0.3,
-    roofT:0.4, overhang:1, windowsFront:1, windowsSide:2, windowW:10, windowH:12, sillH:1, uvScale:0.2});
+const house = createBuilding({width:20, depth:40, wallHeight:12, wallT:0.5, floorT:0.3,
+    roofT:0.4, overhang:1, windowsFront:1, windowsSide:2, windowW:8, windowH:8, sillH:1, uvScale:0.2,
+    chimneys:[{x:5, z:-10, w:2, d:2, h:5}, {x:-5, z:8, w:2, d:2, h:4},]});
 const wallMesh = createMesh(house.walls);
 const floorMesh = createMesh(house.floor);
 const roofMesh = createMesh(house.roof);
-const houseMeshes = new Set([wallMesh, floorMesh, roofMesh]);
+const chimneyMesh = createMesh(house.chimney);
+const flueMesh = createMesh(house.flue);
+const houseMeshes = new Set([wallMesh, floorMesh, roofMesh, chimneyMesh, flueMesh]);
 const glassMesh = createMesh(createWindowGlass(house.windows, 0.1, 0.02));
 const pondMesh = createMesh(createPond(128, PondRadius, PondRadius));
 const mountainMesh = createMesh(createMountain(150, 22, 180));
@@ -881,6 +1228,7 @@ const BUMP_MAPPING = 0;
 const NORMAL_MAPPING = 1;
 const EMISSIVE_MAPPING = 3;
 const WATER_MAPPING = 7;
+const flueTexture = loadTexture("images/flue.jpg");
 const sunPosition = [0, 12, -40];
 const moonPosition = [0, 0, 85];
 const DAY_DURATION = 50;
@@ -896,6 +1244,8 @@ const objects = [
   { mesh: floorMesh, texture: floorTexture, mapping: BUMP_MAPPING, offset: [-80, 0, -45] },
   { mesh: roofMesh, texture: roofTexture, mapping: BUMP_MAPPING, offset: [-80, 0, -45] },
   { mesh: pondMesh,texture: groundTexture,mapping: WATER_MAPPING,offset: [0, -0.1, 0]},
+  { mesh: chimneyMesh, texture: wallTexture, mapping: BUMP_MAPPING, offset: [-80, 0, -45] },
+  { mesh: flueMesh, texture: flueTexture, mapping: BUMP_MAPPING, offset: [-80, 0, -45] },
   { mesh: mountainMesh, texture: mountainTexture, mapping: BUMP_MAPPING, offset: [0, terrainHeight(0, -60)-2, -90] },
   { mesh: sunMesh, texture: sunTexture.texture, animatedTexture: sunTexture, mapping: EMISSIVE_MAPPING, offset: sunPosition },
   { mesh: moonMesh, texture: moonTexture, mapping: EMISSIVE_MAPPING, offset: moonPosition }
@@ -954,6 +1304,68 @@ function updateLamps() {
   // the bulbs: plain grey glass by day, glowing warm at night
   treeParts.lampGlow.color = [0.55 + 0.45 * strength, 0.55 + 0.42 * strength, 0.55 + 0.3 * strength];
 }
+
+// ---------- Particle systems (particles.js moves the particles, main.js draws them) ----------
+// Each system gets one buffer that is refilled every frame with the new positions.
+function createParticleMesh(system) {
+  system.vao = gl.createVertexArray();
+  gl.bindVertexArray(system.vao);
+  system.buffer = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, system.buffer);
+  gl.bufferData(gl.ARRAY_BUFFER, system.positions, gl.DYNAMIC_DRAW);   // DYNAMIC: it changes every frame
+  gl.vertexAttribPointer(ATTRIBUTES.aPosition, 3, gl.FLOAT, false, 0, 0);
+  gl.enableVertexAttribArray(ATTRIBUTES.aPosition);
+  gl.bindVertexArray(null);
+}
+
+// Draw any particle system (snow, fountain, ...) as soft round points
+function drawParticles(system) {
+  gl.useProgram(particleProgram);
+  gl.uniformMatrix4fv(particleUniforms.uModelView, false, multiply(view, rotation));   // particles are in world space, like the trees
+  gl.uniformMatrix4fv(particleUniforms.uProjection, false, projection);
+  gl.uniform1f(particleUniforms.uPointSize, system.size * canvas.height / (2 * Math.tan(Math.PI / 8)));
+  gl.uniform3fv(particleUniforms.uColor, system.color);
+  gl.uniform1f(particleUniforms.uBrightness, 0.5 + 0.5 * getDaylight());   // darker at night
+
+  // send the new positions to the GPU
+  gl.bindVertexArray(system.vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, system.buffer);
+  gl.bufferSubData(gl.ARRAY_BUFFER, 0, system.positions);
+
+  // see-through points: blend, and don't write depth so they don't block each other
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.depthMask(false);
+  gl.drawArrays(gl.POINTS, 0, system.count);
+  gl.depthMask(true);
+  gl.disable(gl.BLEND);
+
+  gl.bindVertexArray(null);
+  gl.useProgram(program);
+}
+
+const snow = createSnow(10000);   // bigger area, so more flakes
+createParticleMesh(snow);
+
+// ---------- Seasons: buttons in the top right corner (see index.html) ----------
+let snowing = false;   // summer is the default: no snow
+let snowAmount = 0;    // how much snow lies on the ground: 0 = none ... 1 = fully covered
+let leafAmount = 1;    // aspen leaves on the trees: 1 = all ... 0 = bare
+
+const SNOW_BUILD_SECONDS = 40;   // winter: seconds for the snow to fully build up
+const SNOW_MELT_SECONDS = 20;    // summer: seconds for it to melt away
+const LEAF_FALL_SECONDS = 15;    // winter: seconds for the aspens to drop all their leaves
+const LEAF_GROW_SECONDS = 15;    // summer: seconds for the leaves to grow back
+
+function setSeason(season) {
+  snowing = (season === "winter");
+  // the button of the season that is on gets the "active" style (blue border)
+  document.getElementById("summerBtn").classList.toggle("active", season === "summer");
+  document.getElementById("winterBtn").classList.toggle("active", season === "winter");
+}
+document.getElementById("summerBtn").addEventListener("click", () => setSeason("summer"));
+document.getElementById("winterBtn").addEventListener("click", () => setSeason("winter"));
+
 gl.enable(gl.DEPTH_TEST);
 gl.clearColor(0.53, 0.81, 0.92, 1.0);
 let projection;
@@ -1073,7 +1485,11 @@ function updateSunAndMoon(t) {
 //This function will determine which object (sun or moon) should illuminate the environment.
 function updateLighting() {
     const daylight = getDaylight();
-    const sunColor = [1.0, 1.0, 0.9];
+
+    const sunColor = snowing
+        ? [0.90, 0.93, 1.0]
+        : [1.0, 1.0, 0.9];
+
     const moonColor = [0.45, 0.55, 0.85];
     let lightPosition;
     let lightColor;
@@ -1090,9 +1506,25 @@ function updateLighting() {
         intensity = 0.18 * Math.min(1.0, moonPosition[1] / 20);
     }
 
-    gl.uniform3fv(uLightDir,transformPoint(cameraTurn, lightPosition));
+    // Clouds block most direct sunlight and moonlight
+    if (snowing) {
+        intensity *= 0.7;
+    }
+
+    gl.uniform3fv(
+        uLightDir,
+        transformPoint(cameraTurn, lightPosition)
+    );
+
     gl.uniform3fv(uLightColor, lightColor);
     gl.uniform1f(uLightIntensity, intensity);
+    gl.uniform1f(
+        uShadowStrength,
+        snowing ? 0.0 : 1.0
+    );
+
+    // world "up" turned into camera space, for the snow cover (needed by the snow in the shader)
+    gl.uniform3fv(uUpDir, transformPoint(cameraTurn, [0, 1, 0]));
 }
 //creates a virtual camera that follows the direction of sun or moon and looks toward the center of environment
 function getLightSpaceMatrix() {
@@ -1133,6 +1565,9 @@ function renderShadowMap(lightSpaceMatrix) {
     }
     drawForest(forest, treeParts, drawShadowPart);
     drawLamps(lamps, treeParts, drawShadowPart);
+    drawDuck(duck, drawShadowPart);
+
+    // Restore the default framebuffer
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.bindVertexArray(null);
@@ -1144,8 +1579,24 @@ function drawSky(t) {
     gl.uniformMatrix4fv(skyUniforms.uProjection, false, projection);
     gl.uniform1f(skyUniforms.uDaylight, getDaylight());
     gl.uniform1f(skyUniforms.uTime, t);
-    gl.uniform1f(skyUniforms.uCloudCoverage, 0.55);
-    gl.uniform1f(skyUniforms.uCloudSpeed, 0.04);
+
+    // Send the current season to the shader
+    gl.uniform1f(
+        skyUniforms.uWinter,
+        snowing ? 1.0 : 0.0
+    );
+
+    // Increase cloud coverage during winter
+    gl.uniform1f(
+        skyUniforms.uCloudCoverage,
+        snowing ? 0.97 : 0.55
+    );
+
+    // Stronger wind during winter
+    gl.uniform1f(
+        skyUniforms.uCloudSpeed,
+        snowing ? 0.08 : 0.04
+    );
 
     const length = Math.hypot(...sunPosition);
     const sunDirection = sunPosition.map(v => v / length);
@@ -1163,6 +1614,8 @@ function drawSky(t) {
     gl.useProgram(program);
 }
 function drawStars(t) {
+
+    if (snowing) return;
     // Stars gradually appear during sunset
     const visibility = 1.0 - getDaylight();
     if (visibility <= 0.01) {
@@ -1189,7 +1642,57 @@ function drawStars(t) {
     // Return to the original shader
     gl.useProgram(program);
 }
-function drawGlass(){
+// function drawGlass(){
+
+const eyeQueue = [];
+function drawDuckPart(part, model)
+{
+    if(part.isEye)
+    {
+        eyeQueue.push({part, model});
+        return;
+    }
+    drawPart(part, model);
+}
+
+function drawDuckEyes()
+{
+    if(eyeQueue.length === 0)
+        return;
+
+    gl.useProgram(duckEyeProgram);
+    gl.uniformMatrix4fv(duckEyeUniforms.uProjection, false, projection);
+    gl.uniformMatrix4fv(duckEyeUniforms.uCameraTurn, false, cameraTurn);
+    gl.uniform1f(duckEyeUniforms.uDaylight, getDaylight());
+
+    const lightPosition = isDaytime? sunPosition : moonPosition;
+    const lightLength = Math.hypot(...lightPosition);
+    gl.uniform3fv(duckEyeUniforms.uLightDir, lightPosition.map(v => v / lightLength));
+    gl.uniform3fv(duckEyeUniforms.uLightColor, isDaytime? [1, 0.95, 0.8] : [0.45, 0.55, 0.85]);
+    gl.uniform1f(duckEyeUniforms.uLightStrength, isDaytime? getDaylight() : 0.18*Math.min(1.0, moonPosition[1]/20));
+
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_CUBE_MAP, reflection.texture);
+    gl.uniform1i(duckEyeUniforms.uEnvMap, 2);
+    gl.activeTexture(gl.TEXTURE0);
+
+    for (const { part, model } of eyeQueue) {
+        gl.uniformMatrix4fv(duckEyeUniforms.uModelView, false, multiply(view, multiply(rotation, model)));
+        gl.bindVertexArray(part.mesh.vao);
+        gl.drawElements(gl.TRIANGLES, part.mesh.count, gl.UNSIGNED_SHORT, 0);
+    }
+    eyeQueue.length = 0;
+
+    gl.bindVertexArray(null);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_CUBE_MAP, null);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.useProgram(program);
+}
+
+
+function drawGlass()
+{
     gl.useProgram(glassProgram);
     gl.uniformMatrix4fv(glassUniforms.uProjection, false, projection);
     gl.uniformMatrix4fv(glassUniforms.uCameraTurn, false, cameraTurn);
@@ -1338,9 +1841,159 @@ function updateReflectionCube(t){
   gl.viewport(0, 0, canvas.width, canvas.height);
   gl.bindVertexArray(null);
 }
+
+const DUCK_RAD = Math.PI/180;
+const duckScale = (x, y, z) => [x,0,0,0, 0,y,0,0, 0,0,z,0, 0,0,0,1];
+const duckRotx = a => {const c = Math.cos(a), s = Math.sin(a); return [1,0,0,0, 0,c,s,0, 0,-s,c,0, 0,0,0,1];};
+const duckRotY = a => {const c = Math.cos(a), s = Math.sin(a); return [c,0,-s,0, 0,1,0,0, s,0,c,0, 0,0,0,1];};
+const duckRotZ = a => {const c = Math.cos(a), s = Math.sin(a); return [c,s,0,0, -s,c,0,0, 0,0,1,0, 0,0,0,1];};
+
+function drawDuckNode(node, parentWorld, draw)
+{
+    const {part, joint = [0,0,0], angles = [0,0,0], offset = [0,0,0], tilt = [0,0,0], scale = [1,1,1], children = []} = node;
+
+    const jointMatrix = multiply(translate(...joint),
+                        multiply(duckRotZ(angles[2]*DUCK_RAD), 
+                        multiply(duckRotY(angles[1]*DUCK_RAD), duckRotx(angles[0]*DUCK_RAD))));
+    
+    const world = multiply(parentWorld, jointMatrix);
+
+    if(part)
+    {
+        const shape = multiply(translate(...offset),
+                      multiply(duckRotZ(tilt[2]*DUCK_RAD), 
+                      multiply(duckRotY(tilt[1]*DUCK_RAD), 
+                      multiply(duckRotx(tilt[0]*DUCK_RAD), duckScale(...scale)))));
+        draw(part, multiply(world, shape));
+    }
+
+    for(const child of children)
+        drawDuckNode(child, world, draw);
+}
+
+function drawDuck(duck, draw)
+{
+    const root = multiply(translate(...duck.position),
+                 multiply(duckRotY(duck.heading*DUCK_RAD), duckScale(duck.scale, duck.scale, duck.scale)));
+    drawDuckNode(duck.body, root, draw);
+}
+
+function findNode(node, name)
+{
+    if(node.name === name)
+        return node;
+    for(const child of node.children || [])
+    {
+        const found = findNode(child, name);
+        if(found)
+            return found;
+    }
+    return null;
+}
+
+const duckMix = (a, b, t) => a.map((v,i) => v+(b[i]-v)*t);
+const duckSmooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+function createDuckTexture(colorAt, scaleSize = 16)
+{
+    const size = 512;
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = size;
+    const g = canvas.getContext("2d");
+
+    const img = g.createImageData(size, size);
+    for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+        const c = colorAt(x / size, y / size);
+        const i = (y * size + x) * 4;
+        img.data[i] = c[0]; img.data[i + 1] = c[1]; img.data[i + 2] = c[2]; img.data[i + 3] = 255;
+    }
+    }
+    g.putImageData(img, 0, 0);
+
+    g.lineWidth = 1;
+    for (let row = 0; row * scaleSize * 0.5 < size + scaleSize; row++) {
+        const y = row * scaleSize * 0.5;
+        const shift = (row % 2) * scaleSize * 0.5;
+        for (let x = -scaleSize; x < size + scaleSize; x += scaleSize) {
+        g.fillStyle = Math.random() < 0.5 ? "rgba(0,0,0,0.10)" : "rgba(255,255,255,0.10)";
+        g.strokeStyle = "rgba(0,0,0,0.22)";
+        g.beginPath();
+        g.arc(x + shift, y, scaleSize * 0.55, 0, Math.PI);
+        g.fill();
+        g.stroke();
+        }
+    }
+
+
+    for (let i = 0; i < 6000; i++) {
+        const x = Math.random() * size, y = Math.random() * size;
+        g.strokeStyle = Math.random() < 0.5 ? "rgba(0,0,0,0.12)" : "rgba(255,255,255,0.12)";
+        g.beginPath();
+        g.moveTo(x, y);
+        g.lineTo(x + (Math.random() - 0.5) * 3, y + 3 + Math.random() * 8);
+        g.stroke();
+    }
+
+    const texture = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);  
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return texture;
+}
+
+const duckTextures = {
+    body: createDuckTexture((u, v) => {
+        const back = 0.5 - 0.5 * Math.cos(2 * Math.PI * (u - 0.25));
+        let c = duckMix([200, 195, 185], [125, 110, 95], back);
+        c = duckMix([105, 55, 38], c, duckSmooth(0.18, 0.36, v));
+        return duckMix(c, [30, 30, 36], duckSmooth(0.84, 0.95, v));
+    }),
+    head: createDuckTexture((u, v) => duckMix([16, 80, 52], [32, 125, 72], v), 10),
+    wing: createDuckTexture((u, v) => duckMix([138, 118, 95], [92, 78, 62], v), 18),
+    tail: createDuckTexture((u, v) => duckMix([48, 46, 52], [150, 150, 155], v), 14),
+};
+
+
+const duckMeshes = {
+    sphere: createMesh(createSphere(24, 1)),
+    cylinder: createMesh(createCylinder(16,1)),
+    cone: createMesh(createCone(20, 1)),
+    torus: createMesh(createTorus(1, 0.22, 24, 12)),
+};
+
+const duckParts = {
+    body: { mesh: duckMeshes.sphere,   texture: duckTextures.body, mapping: BUMP_MAPPING, color: [1, 1, 1] },
+    head: { mesh: duckMeshes.sphere,   texture: duckTextures.head, mapping: BUMP_MAPPING, color: [1, 1, 1] },
+    neck: { mesh: duckMeshes.cylinder, texture: duckTextures.head, mapping: BUMP_MAPPING, color: [1, 1, 1] },
+    wing: { mesh: duckMeshes.sphere,   texture: duckTextures.wing, mapping: BUMP_MAPPING, color: [1, 1, 1] },
+    tail: { mesh: duckMeshes.cone,     texture: duckTextures.tail, mapping: BUMP_MAPPING, color: [1, 1, 1] },
+    ring: { mesh: duckMeshes.torus,    texture: duckTextures.head, mapping: TREE_COLOR,   color: [0.95, 0.95, 0.92] },
+    bill: { mesh: duckMeshes.sphere,   texture: duckTextures.head, mapping: TREE_COLOR,   color: [0.85, 0.72, 0.15] },
+    leg:  { mesh: duckMeshes.cylinder, texture: duckTextures.head, mapping: TREE_COLOR,   color: [0.92, 0.48, 0.10] },
+    foot: { mesh: duckMeshes.cone,     texture: duckTextures.head, mapping: TREE_COLOR,   color: [0.92, 0.48, 0.10] },
+    eye:  { mesh: duckMeshes.sphere,   isEye: true },
+};
+
+const duck = createDuck(duckParts);
+
+
+
 // Render loop
+let lastTime = 0;
 function render(time) {
   const t = time / 1000;
+  const dt = Math.min(t - lastTime, 0.1);   // seconds since the last frame (capped if the tab was hidden)
+  lastTime = t;
+
+
   updateSunAndMoon(t);
   updateSky();
   keepCameraAboveGround(); 
@@ -1373,10 +2026,32 @@ function render(time) {
     gl.uniform1f(uTime, t);
     gl.uniform3f(uWaterColor,0.025,0.16,0.19);
   gl.activeTexture(gl.TEXTURE0);
-  for (const { mesh, texture, animatedTexture, mapping, offset } of objects) {
+//   for (const { mesh, texture, animatedTexture, mapping, offset } of objects) {
     // Only show the sun during daytime
+
+  // winter: snow builds up and the aspens lose their leaves; summer: the reverse.
+  // Each changes by a small steady step every frame (dt / seconds), then is kept between 0 and 1.
+  if (snowing) {
+    snowAmount += dt / SNOW_BUILD_SECONDS;
+    leafAmount -= dt / LEAF_FALL_SECONDS;
+  } else {
+    snowAmount -= dt / SNOW_MELT_SECONDS;
+    leafAmount += dt / LEAF_GROW_SECONDS;
+  }
+  snowAmount = Math.min(1, Math.max(0, snowAmount));
+  leafAmount = Math.min(1, Math.max(0, leafAmount));
+  gl.uniform1f(uSnow, snowAmount);
+  gl.uniform1f(uLeaves, leafAmount);
+
+
+  gl.activeTexture(gl.TEXTURE0);
+  for (const { mesh, texture, animatedTexture, mapping, offset } of objects) {
+
+    // Hide celestial objects during overcast winter weather
+    if (snowing && (mesh === sunMesh || mesh === moonMesh)) continue;
+
+    // Normal day/night visibility
     if (mesh === sunMesh && !isDaytime) continue;
-    // Only show the moon during nighttime
     if (mesh === moonMesh && isDaytime) continue;
     if (animatedTexture) updateAnimatedTexture(animatedTexture);
     // world-space model matrix for shadow calculation
@@ -1397,11 +2072,20 @@ function render(time) {
   // trees and street lights (trees.js)
   drawForest(forest, treeParts, drawPart);
   drawLamps(lamps, treeParts, drawPart);
+  drawDuck(duck, drawDuckPart);
+  drawDuckEyes();
   drawStars(t);
   drawFountainStream(t);
   drawFountain(t);
   if(reflectionFrame++ % REFLECTION_UPDATE_EVERY === 0) updateReflectionCube(t);
   drawGlass();
+
+  // particle systems (particles.js)
+  if (snowing) {
+    updateSnow(snow, dt, t);
+    drawParticles(snow);
+  }
+  
   requestAnimationFrame(render);
 }
 requestAnimationFrame(render);
