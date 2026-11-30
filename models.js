@@ -1047,13 +1047,13 @@ function createBuilding(o){
   addWall(walls, windows, true, -hw, hw, hd-o.wallT, hd, wallBottom, wallTop, 
     o.windowsFront, o.windowW, o.windowH, o.sillH, o.uvScale);
   addWall(walls, windows, true, -hw, hw, -hd, -hd+o.wallT, wallBottom, wallTop, 
-    o.windowsFront, o.windowW, o.windowH, o.sillH, o.uvScale);
+    o.windowsBack, o.windowW, o.windowH, o.sillH, o.uvScale);
 
   //side
   addWall(walls, windows, false, -hd+o.wallT, hd-o.wallT, -hw, -hw+o.wallT, wallBottom, wallTop, 
-    o.windowsSide, o.windowW, o.windowH, o.sillH, o.uvScale);
+    o.windowsLeft, o.windowW, o.windowH, o.sillH, o.uvScale);
   addWall(walls, windows, false, -hd+o.wallT, hd-o.wallT, hw-o.wallT, hw, wallBottom, wallTop, 
-    o.windowsSide, o.windowW, o.windowH, o.sillH, o.uvScale);
+    o.windowsRight, o.windowW, o.windowH, o.sillH, o.uvScale);
 
   //floor
   addBox(floor, -hw, 0, -hd, hw, o.floorT, hd, o.uvScale);
