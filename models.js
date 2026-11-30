@@ -1220,4 +1220,4 @@ function cubeProjection(near, far)
 const REFLECTION_PROJECTION = cubeProjection(0.1, 3000);
 const IDENTITY = [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1];
 
-const reflectionCenter = [ -80, 0+0.3+1+4, -45];
+const reflectionCenter = [ 0, 8, 0];
