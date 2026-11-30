@@ -133,26 +133,6 @@ float calculateShadow(vec4 lightSpacePosition, vec3 N, vec3 L) {
     float shadow =currentDepth - bias > closestDepth ? 1.0 : 0.0;
     return shadow;
 }
-// PROCEDURAL WATER FUNCTIONS
-// float waterHeight(vec2 p, float t) {
-//     float h = 0.0;
-//     h += 0.045 * sin(
-//         dot(p, vec2(1.0, 0.5)) * 3.0 + t * 1.2
-//     );
-//     h += 0.025 * sin(
-//         dot(p, vec2(-0.7, 1.0)) * 4.5 + t * 1.7
-//     );
-//     h += 0.015 * sin(
-//         dot(p, vec2(0.8, -1.0)) * 7.0 + t * 2.0
-//     );
-//     h += 0.008 * sin(
-//         p.x * 12.0 + t * 2.5
-//     ) * cos(
-//         p.y * 10.0 - t * 1.8
-//     );
-//     return h;
-// }
-
 float waterHeight(vec2 p, float t) {
 
     float h = 0.0;
@@ -905,8 +885,7 @@ void main() {
   vec4 p = uModelView * vec4(aPosition, 1.0);
   gl_Position = uProjection * p;
   gl_PointSize = uPointSize / -p.z;     // closer particles are bigger
-}
-`;
+}`;
 
 const PARTICLE_FRAGMENT_SHADER = `#version 300 es
 precision mediump float;
@@ -917,8 +896,7 @@ void main() {
   float d = length(gl_PointCoord - vec2(0.5));   // distance from the middle of the point
   if (d > 0.5) discard;                          // cut the square point into a circle
   fragColor = vec4(uColor * uBrightness, 1.0 - d * 2.0);   // see-through at the edge
-}
-`;
+}`;
 
 // WebGL setup
 const canvas = document.getElementById("glcanvas");
@@ -942,41 +920,13 @@ function createProgram(vsSource, fsSource) {
   return prog;
 }
 
-const program = createProgram(
-    VERTEX_SHADER,
-    FRAGMENT_SHADER
-);
-
-const starProgram = createProgram(
-    STAR_VERTEX_SHADER,
-    STAR_FRAGMENT_SHADER
-);
-
-const shadowProgram = createProgram(
-    SHADOW_VERTEX_SHADER,
-    SHADOW_FRAGMENT_SHADER
-);
-
-const skyProgram = createProgram(
-    SKY_VERTEX_SHADER,
-    SKY_FRAGMENT_SHADER
-);
-
-const duckEyeProgram = createProgram(
-    DUCK_EYE_VERTEX_SHADER,
-    DUCK_EYE_FRAGMENT_SHADER
-);
-
-const glassProgram = createProgram(
-    GLASS_VERTEX_SHADER,
-    GLASS_FRAGMENT_SHADER
-);
-
-const particleProgram = createProgram(
-    PARTICLE_VERTEX_SHADER,
-    PARTICLE_FRAGMENT_SHADER
-);
-
+const program = createProgram(VERTEX_SHADER,FRAGMENT_SHADER);
+const starProgram = createProgram(STAR_VERTEX_SHADER,STAR_FRAGMENT_SHADER);
+const shadowProgram = createProgram(SHADOW_VERTEX_SHADER,SHADOW_FRAGMENT_SHADER);
+const skyProgram = createProgram(SKY_VERTEX_SHADER,SKY_FRAGMENT_SHADER);
+const duckEyeProgram = createProgram(DUCK_EYE_VERTEX_SHADER,DUCK_EYE_FRAGMENT_SHADER);
+const glassProgram = createProgram(GLASS_VERTEX_SHADER,GLASS_FRAGMENT_SHADER);
+const particleProgram = createProgram(PARTICLE_VERTEX_SHADER,PARTICLE_FRAGMENT_SHADER);
 const particleUniforms = {
   uModelView: gl.getUniformLocation(particleProgram, "uModelView"),
   uProjection: gl.getUniformLocation(particleProgram, "uProjection"),
@@ -1179,9 +1129,9 @@ const SHADOW_MAP_SIZE = 2048;
 const shadowMap = createShadowMap(SHADOW_MAP_SIZE);
 console.log("Shadow map:", shadowMap);
 const PondRadius = 15;
-const groundMesh = createMesh(createGround(90, PondRadius, 128, 40));
+const groundMesh = createMesh(createGround(150, PondRadius, 128, 40));
 const circularPavementMesh = createMesh(createCircularPavement(PondRadius+1, PondRadius+1+8, 128, 0.2));
-const grasslandMesh = createMesh(createGround(70, PondRadius+9, 128, 40));
+const grasslandMesh = createMesh(createGround(150, PondRadius+9, 150, 60));
 const house = createBuilding({width:20, depth:40, wallHeight:12, wallT:0.5, floorT:0.3,
     roofT:0.4, overhang:1, windowsFront:1, windowsSide:2, windowW:8, windowH:8, sillH:1, uvScale:0.2,
     chimneys:[{x:5, z:-10, w:2, d:2, h:5}, {x:-5, z:8, w:2, d:2, h:4},]});
@@ -1193,7 +1143,7 @@ const flueMesh = createMesh(house.flue);
 const houseMeshes = new Set([wallMesh, floorMesh, roofMesh, chimneyMesh, flueMesh]);
 const glassMesh = createMesh(createWindowGlass(house.windows, 0.1, 0.02));
 const pondMesh = createMesh(createPond(128, PondRadius, PondRadius));
-const mountainMesh = createMesh(createMountain(150, 22, 180));
+const mountainMesh = createMesh(createMountain(300, 30, 220));
 const sunMesh = createMesh(createSphere(100,4));
 const moonMesh = createMesh(createSphere(100,4));
 const starMesh = createStarMesh(createStars(2500, 130));
@@ -1246,7 +1196,7 @@ const objects = [
   { mesh: pondMesh,texture: groundTexture,mapping: WATER_MAPPING,offset: [0, -0.1, 0]},
   { mesh: chimneyMesh, texture: wallTexture, mapping: BUMP_MAPPING, offset: [-80, 0, -45] },
   { mesh: flueMesh, texture: flueTexture, mapping: BUMP_MAPPING, offset: [-80, 0, -45] },
-  { mesh: mountainMesh, texture: mountainTexture, mapping: BUMP_MAPPING, offset: [0, terrainHeight(0, -60)-2, -90] },
+  { mesh: mountainMesh, texture: mountainTexture, mapping: BUMP_MAPPING, offset: [0, terrainHeight(0, -60)-2, -170] },
   { mesh: sunMesh, texture: sunTexture.texture, animatedTexture: sunTexture, mapping: EMISSIVE_MAPPING, offset: sunPosition },
   { mesh: moonMesh, texture: moonTexture, mapping: EMISSIVE_MAPPING, offset: moonPosition }
 
@@ -1511,11 +1461,7 @@ function updateLighting() {
         intensity *= 0.7;
     }
 
-    gl.uniform3fv(
-        uLightDir,
-        transformPoint(cameraTurn, lightPosition)
-    );
-
+    gl.uniform3fv(uLightDir,transformPoint(cameraTurn, lightPosition));
     gl.uniform3fv(uLightColor, lightColor);
     gl.uniform1f(uLightIntensity, intensity);
     gl.uniform1f(
@@ -1581,23 +1527,13 @@ function drawSky(t) {
     gl.uniform1f(skyUniforms.uTime, t);
 
     // Send the current season to the shader
-    gl.uniform1f(
-        skyUniforms.uWinter,
-        snowing ? 1.0 : 0.0
-    );
+    gl.uniform1f(skyUniforms.uWinter,snowing ? 1.0 : 0.0);
 
     // Increase cloud coverage during winter
-    gl.uniform1f(
-        skyUniforms.uCloudCoverage,
-        snowing ? 0.97 : 0.55
-    );
+    gl.uniform1f(skyUniforms.uCloudCoverage,snowing ? 0.97 : 0.55);
 
     // Stronger wind during winter
-    gl.uniform1f(
-        skyUniforms.uCloudSpeed,
-        snowing ? 0.08 : 0.04
-    );
-
+    gl.uniform1f(skyUniforms.uCloudSpeed,snowing ? 0.08 : 0.04);
     const length = Math.hypot(...sunPosition);
     const sunDirection = sunPosition.map(v => v / length);
     gl.uniform3fv(skyUniforms.uSunDirection, isDaytime ? sunDirection : [0, -1, 0]);
