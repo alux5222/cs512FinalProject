@@ -507,8 +507,6 @@ const z = depth * radius * Math.sin(angle);
         indices: new Uint16Array(indices)
     };
 }
-
-
 function createMountain(width = 50, depth = 12, segments = 100) {
 
     const positions = [];
@@ -530,14 +528,16 @@ function createMountain(width = 50, depth = 12, segments = 100) {
     function getHeight(x, z) {
 
         // Several mountain peaks along the ridge
-        const peak1 = 8.0 * Math.exp(-Math.pow((x + 35) / 12, 2));
-        const peak2 = 11.0 * Math.exp(-Math.pow((x + 12) / 10, 2));
-        const peak3 = 9.0 * Math.exp(-Math.pow((x - 12) / 11, 2));
-        const peak4 = 12.0 * Math.exp(-Math.pow((x - 35) / 13, 2));
-        const peak5 = 6.0 * Math.exp(-Math.pow((x - 50) / 15, 2));
-        const peak6 = 15 * Math.exp(-Math.pow((x - 70) / 10, 2));
+        // Taller peaks spread across the wider mountain range
+        // Smaller, more natural distant mountain peaks
+       const peak1 = 10.0 * Math.exp(-Math.pow((x + 110) / 32, 2));
+const peak2 = 12.0 * Math.exp(-Math.pow((x + 65) / 30, 2));
+const peak3 = 9.0  * Math.exp(-Math.pow((x + 15) / 38, 2));
+const peak4 = 13.0 * Math.exp(-Math.pow((x - 40) / 34, 2));
+const peak5 = 9.0  * Math.exp(-Math.pow((x - 85) / 38, 2));
+const peak6 = 14.0 * Math.exp(-Math.pow((x - 120) / 30, 2));
 
-        const ridge = peak1 + peak2 + peak3 + peak4 + peak5 + peak6;
+const ridge = peak1 + peak2 + peak3 + peak4 + peak5 + peak6;
 
         // Fade mountain height towards the front and back
         const depthFactor = Math.sin(Math.PI * z / depth);
@@ -553,46 +553,20 @@ function createMountain(width = 50, depth = 12, segments = 100) {
 
     // Generate vertices
     for (let i = 0; i <= segments; i++) {
-
         for (let j = 0; j <= segments; j++) {
-
             const x = (j / segments - 0.5) * width;
             const z = (i / segments) * depth;
-
             const y = getHeight(x, z);
-
             positions.push(x, y, z);
-
             // Calculate consistent surface normals
             const e = 0.05;
-
-            const dx = (
-                getHeight(x + e, z) -
-                getHeight(x - e, z)
-            ) / (2 * e);
-
-            const dz = (
-                getHeight(x, z + e) -
-                getHeight(x, z - e)
-            ) / (2 * e);
-
+            const dx = (getHeight(x + e, z) - getHeight(x - e, z)) / (2 * e);
+            const dz = (getHeight(x, z + e) - getHeight(x, z - e)) / (2 * e);
             const length = Math.hypot(dx, 1, dz);
-
-            normals.push(
-                -dx / length,
-                 1 / length,
-                -dz / length
-            );
-
+            normals.push(-dx / length,1 / length,  -dz / length);
             // Tangent
             const tangentLength = Math.hypot(1, dx);
-
-            tangents.push(
-                1 / tangentLength,
-                dx / tangentLength,
-                0
-            );
-
+            tangents.push(1 / tangentLength,dx / tangentLength,0);
             // Texture coordinates
             texCoords.push(
                 j / segments * 6,
