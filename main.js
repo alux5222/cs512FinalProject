@@ -1185,7 +1185,7 @@ const groundMesh = createMesh(createGround(150, PondRadius, 128, 40));
 const circularPavementMesh = createMesh(createCircularPavement(PondRadius+1, PondRadius+1+8, 128, 0.2));
 const grasslandMesh = createMesh(createGround(150, PondRadius+9, 150, 60));
 const house = createBuilding({width:20, depth:20, wallHeight:10, wallT:0.5, floorT:0.3,
-    roofT:0.4, overhang:1, windowsFront:1, windowsBack:0, windowsLeft:0, windowsRight:1, windowW:8, windowH:8, sillH:1, uvScale:0.2,
+    roofT:0.4, overhang:1, windowsFront:1, windowsBack:1, windowsLeft:1, windowsRight:1, windowW:10, windowH:6, sillH:1, uvScale:0.2,
     chimneys:[{x:5, z:-10, w:2, d:2, h:5},]});
 const wallMesh = createMesh(house.walls);
 const floorMesh = createMesh(house.floor);
@@ -1238,22 +1238,23 @@ const NIGHT_DURATION = 50;
 const HORIZONTAL_RADIUS = 85;
 const VERTICAL_RADIUS = 85;
 let isDaytime = true;
+const HOUSE_OFFSET = [-80, 0, -45];
 const objects = [
   { mesh: groundMesh, texture: groundTexture, mapping: BUMP_MAPPING, offset: [0, 0, 0] },
   { mesh: circularPavementMesh, texture: pavementTexture, mapping: BUMP_MAPPING, offset: [0, 0.05, 0] },
   { mesh: grasslandMesh, texture: grassTexture, mapping: BUMP_MAPPING, offset: [0, 0.05, 0] },
-  { mesh: wallMesh, texture: wallTexture, mapping: BUMP_MAPPING, offset: [-80, 0, -45] },
-  { mesh: floorMesh, texture: floorTexture, mapping: BUMP_MAPPING, offset: [-80, 0, -45] },
-  { mesh: roofMesh, texture: roofTexture, mapping: BUMP_MAPPING, offset: [-80, 0, -45] },
-  { mesh: pondMesh,texture: groundTexture,mapping: WATER_MAPPING,offset: [0, -0.1, 0]},
-  { mesh: chimneyMesh, texture: wallTexture, mapping: BUMP_MAPPING, offset: [-80, 0, -45] },
-  { mesh: flueMesh, texture: flueTexture, mapping: BUMP_MAPPING, offset: [-80, 0, -45] },
+  { mesh: wallMesh, texture: wallTexture, mapping: BUMP_MAPPING, offset: HOUSE_OFFSET },
+  { mesh: floorMesh, texture: floorTexture, mapping: BUMP_MAPPING, offset: HOUSE_OFFSET },
+  { mesh: roofMesh, texture: roofTexture, mapping: BUMP_MAPPING, offset: HOUSE_OFFSET },
+  { mesh: pondMesh,texture: groundTexture,mapping: WATER_MAPPING,offset: [0, -0.1, 0] },
+  { mesh: chimneyMesh, texture: wallTexture, mapping: BUMP_MAPPING, offset: HOUSE_OFFSET },
+  { mesh: flueMesh, texture: flueTexture, mapping: BUMP_MAPPING, offset: HOUSE_OFFSET },
   { mesh: mountainMesh, texture: mountainTexture, mapping: BUMP_MAPPING, offset: [0, terrainHeight(0, -60)-2, -170] },
   { mesh: sunMesh, texture: sunTexture.texture, animatedTexture: sunTexture, mapping: EMISSIVE_MAPPING, offset: sunPosition },
   { mesh: moonMesh, texture: moonTexture, mapping: EMISSIVE_MAPPING, offset: moonPosition }
 
 ];
-const glassObjects = [{mesh: glassMesh, offset: [-80, 0, -45]}];
+const glassObjects = [{mesh: glassMesh, offset: HOUSE_OFFSET }];
 // ---------- Tree parts (trees.js builds the trees and street lights out of these) ----------
 const TREE_COLOR = 2, GLOW_COLOR = 4, ASPEN_LEAVES = 5, ASPEN_BARK = 6;
 const coneMesh = createMesh(createCone(24, 2));
@@ -1762,7 +1763,6 @@ const SMOKE = {
     sizeEnd: 2.5,
 };
 
-const HOUSE_OFFSET = [-80, 0, -45];
 for(const top of house.chimneyTops)
 {
     smoke.emitters.push({
