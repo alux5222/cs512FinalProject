@@ -765,6 +765,50 @@ void main() {
   float alpha = mix(0.08, 0.95, frensel);
   fragColor = vec4(color, alpha);
 }`;
+
+const SMOKE_VERTEX_SHADER = `#version 300 es
+in vec2 aCorner;
+in vec3 aCenter;
+in vec3 aParams;
+
+uniform mat4 uView;
+uniform mat4 uProjection;
+
+out vec2 vUV;
+out float vAge;
+out float vSeed;
+
+void main() {
+
+  vec4 p = uView * vec4(aCenter, 1.0);
+  p.xy += aCorner * aParams.x;
+  vUV = aCorner;
+  vAge = aParams.y;
+  vSeed = aParams.z;
+  gl_Position = uProjection * p;
+}
+`;
+const SMOKE_FRAGMENT_SHADER = `#version 300 es
+precision highp float;
+in vec2 vUV;
+in float vAge;
+in float vSeed;
+uniform vec3 uLightColor;
+uniform float uLightStrength;
+out vec4 fragColor;
+void main() {
+  float r = length(vUV);
+  float angle = atan(vUV.y, vUV.x + 0.0001);
+  float wobble = 0.10 * sin(3.0 * angle + vSeed * 6.28) + 0.07 * sin(5.0 * angle - vSeed * 9.0);
+  float shape = 1.0 - smoothstep(0.25, 1.0, r + wobble);
+  if(shape <= 0.0) discard;
+  float fadeIn = smoothstep(0.0, 0.1, vAge);
+  float fadeOut = 1.0 - smoothstep(0.35, 1.0, vAge);
+  vec3 base = mix(vec3(0.3), vec3(0.78), vAge);
+  vec3 light = mix(vec3(0.25, 0.28, 0.38), uLightColor, uLightStrength);
+  fragColor = vec4(base*light, shape*fadeIn*fadeOut*0.55);
+}`;
+
 const FOUNTAIN_VERTEX_SHADER = `#version 300 es
 precision highp float;
 in float aParticleID;
@@ -926,6 +970,7 @@ const shadowProgram = createProgram(SHADOW_VERTEX_SHADER,SHADOW_FRAGMENT_SHADER)
 const skyProgram = createProgram(SKY_VERTEX_SHADER,SKY_FRAGMENT_SHADER);
 const duckEyeProgram = createProgram(DUCK_EYE_VERTEX_SHADER,DUCK_EYE_FRAGMENT_SHADER);
 const glassProgram = createProgram(GLASS_VERTEX_SHADER,GLASS_FRAGMENT_SHADER);
+const smokeProgram = createProgram(SMOKE_VERTEX_SHADER, SMOKE_FRAGMENT_SHADER);
 const particleProgram = createProgram(PARTICLE_VERTEX_SHADER,PARTICLE_FRAGMENT_SHADER);
 const particleUniforms = {
   uModelView: gl.getUniformLocation(particleProgram, "uModelView"),
@@ -999,6 +1044,13 @@ const glassUniforms = {
     uCameraTurn: gl.getUniformLocation(glassProgram, "uCameraTurn"),
     uEnvMap: gl.getUniformLocation(glassProgram, "uEnvMap"),
     uDaylight: gl.getUniformLocation(glassProgram, "uDaylight"),
+};
+
+const smokeUniforms = {
+    uView: gl.getUniformLocation(smokeProgram, "uView"),
+    uProjection: gl.getUniformLocation(smokeProgram, "uProjection"),
+    uLightColor: gl.getUniformLocation(smokeProgram, "uLightColor"),
+    uLightStrength: gl.getUniformLocation(smokeProgram, "uLightStrength"),
 };
 gl.uniform1i(gl.getUniformLocation(program, "uTexture"), 0);
 gl.uniform1f(uLightIntensity, 1.0);
@@ -1132,9 +1184,9 @@ const PondRadius = 15;
 const groundMesh = createMesh(createGround(150, PondRadius, 128, 40));
 const circularPavementMesh = createMesh(createCircularPavement(PondRadius+1, PondRadius+1+8, 128, 0.2));
 const grasslandMesh = createMesh(createGround(150, PondRadius+9, 150, 60));
-const house = createBuilding({width:20, depth:40, wallHeight:12, wallT:0.5, floorT:0.3,
-    roofT:0.4, overhang:1, windowsFront:1, windowsSide:2, windowW:8, windowH:8, sillH:1, uvScale:0.2,
-    chimneys:[{x:5, z:-10, w:2, d:2, h:5}, {x:-5, z:8, w:2, d:2, h:4},]});
+const house = createBuilding({width:20, depth:20, wallHeight:10, wallT:0.5, floorT:0.3,
+    roofT:0.4, overhang:1, windowsFront:1, windowsBack:0, windowsLeft:0, windowsRight:1, windowW:8, windowH:8, sillH:1, uvScale:0.2,
+    chimneys:[{x:5, z:-10, w:2, d:2, h:5},]});
 const wallMesh = createMesh(house.walls);
 const floorMesh = createMesh(house.floor);
 const roofMesh = createMesh(house.roof);
@@ -1657,6 +1709,163 @@ function drawGlass()
     gl.activeTexture(gl.TEXTURE0);
     gl.useProgram(program);
 }
+
+const SMOKE_MAX = 400;
+const smokeData = new Float32Array(SMOKE_MAX*6);
+
+const smoke = {
+    particles: [],
+    emitters: [],
+    lastTime: null,
+    vao: gl.createVertexArray(),
+    buffer: gl.createBuffer(),
+};
+
+function initiateSmoke()
+{
+    const aCorner = gl.getAttribLocation(smokeProgram, "aCorner");
+    const aCenter = gl.getAttribLocation(smokeProgram, "aCenter");
+    const aParams = gl.getAttribLocation(smokeProgram, "aParams");
+
+    gl.bindVertexArray(smoke.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(aCorner);
+    gl.vertexAttribPointer(aCorner, 2, gl.FLOAT, false, 0, 0);
+
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array([0, 1, 2, 0, 2, 3]), gl.STATIC_DRAW);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, smoke.buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, smokeData.byteLength, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(aCenter);
+    gl.vertexAttribPointer(aCenter, 3, gl.FLOAT, false, 24, 0);
+    gl.vertexAttribDivisor(aCenter, 1);
+    gl.enableVertexAttribArray(aParams);
+    gl.vertexAttribPointer(aParams, 3, gl.FLOAT, false, 24, 12);
+    gl.vertexAttribDivisor(aParams, 1);
+
+    gl.bindVertexArray(null);
+}
+initiateSmoke();
+
+const SMOKE = {
+    rate: 10,
+    life: [4.5, 6.5],
+    riseSpeed: 3.0,
+    driftSpeed: 1.2,
+    spread: 0.35,
+    emitRadius: 0.4,
+    wind: [1.4, 0, 0.5],
+    turbulence: 1.2,
+    sizeStart: 0.5,
+    sizeEnd: 2.5,
+};
+
+const HOUSE_OFFSET = [-80, 0, -45];
+for(const top of house.chimneyTops)
+{
+    smoke.emitters.push({
+        position: [top[0]+HOUSE_OFFSET[0], top[1]+HOUSE_OFFSET[1], top[2]+HOUSE_OFFSET[2]],
+        carry: Math.random(),
+    });
+}
+
+const smokeRand = (a,b) => a + Math.random() * (b-a);
+
+function updateSmoke(t)
+{
+    const dt = smoke.lastTime === null? 0: Math.min(t-smoke.lastTime, 0.05);
+    smoke.lastTime = t;
+    if(dt === 0) return;
+
+    for(const emitter of smoke.emitters)
+    {
+        emitter.carry += SMOKE.rate * dt;
+        while(emitter.carry >= 1 && smoke.particles.length < SMOKE_MAX)
+        {
+            emitter.carry -= 1;
+            smoke.particles.push({
+                x: emitter.position[0] + smokeRand(-SMOKE.emitRadius, SMOKE.emitRadius),
+                y: emitter.position[1],
+                z: emitter.position[2] + smokeRand(-SMOKE.emitRadius, SMOKE.emitRadius),
+                vx: smokeRand(-SMOKE.spread, SMOKE.spread),
+                vy: SMOKE.riseSpeed * smokeRand(0.8, 1.2),
+                vz: smokeRand(-SMOKE.spread, SMOKE.spread),
+                age: 0,
+                life: smokeRand(SMOKE.life[0], SMOKE.life[1]),
+                seed: Math.random(),
+            });
+        }
+        emitter.carry = Math.min(emitter.carry, 1);
+    }
+
+    for(let i = smoke.particles.length-1; i>=0; i--)
+    {
+        const p = smoke.particles[i];
+        p.age += dt;
+        if(p.age >= p.life)
+        {
+            smoke.particles[i] = smoke.particles[smoke.particles.length - 1];
+            smoke.particles.pop();
+            continue;
+        }
+
+        const a = p.age / p.life;
+        const windPull = 0.25 + 0.9 * a;
+        p.vx += (SMOKE.wind[0] - p.vx) * windPull * dt;
+        p.vz += (SMOKE.wind[2] - p.vz) * windPull * dt;
+        p.vy += (SMOKE.driftSpeed - p.vy) * 0.5 * dt;
+
+        p.vx += Math.sin(t * 1.3 + p.seed * 20 + p.y * 0.4) * SMOKE.turbulence * dt;
+        p.vz += Math.cos(t * 1.1 + p.seed * 17 + p.y * 0.4) * SMOKE.turbulence * dt;
+
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.z += p.vz * dt;
+    }
+}
+
+function drawSmoke() {
+  const n = smoke.particles.length;
+  if (n === 0) return;
+
+  const toCamera = multiply(view, rotation);
+
+  const sorted = smoke.particles
+    .map(p => ({ p, z: transformPoint(toCamera, [p.x, p.y, p.z])[2] }))
+    .sort((a, b) => a.z - b.z);
+
+  for (let i = 0; i < n; i++) {
+    const p = sorted[i].p;
+    const a = p.age / p.life;
+    const size = SMOKE.sizeStart + (SMOKE.sizeEnd - SMOKE.sizeStart) * Math.sqrt(a);
+    smokeData.set([p.x, p.y, p.z, size, a, p.seed], i * 6);
+  }
+
+  gl.useProgram(smokeProgram);
+  gl.uniformMatrix4fv(smokeUniforms.uView, false, toCamera);
+  gl.uniformMatrix4fv(smokeUniforms.uProjection, false, projection);
+  gl.uniform3fv(smokeUniforms.uLightColor, isDaytime ? [1.0, 0.95, 0.85] : [0.45, 0.55, 0.85]);
+  gl.uniform1f(smokeUniforms.uLightStrength,
+               isDaytime ? getDaylight() : 0.18 * Math.min(1.0, moonPosition[1] / 20));
+
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.depthMask(false);
+  gl.disable(gl.CULL_FACE);
+
+  gl.bindVertexArray(smoke.vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, smoke.buffer);
+  gl.bufferSubData(gl.ARRAY_BUFFER, 0, smokeData, 0, n * 6);
+  gl.drawElementsInstanced(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0, n);
+
+  gl.bindVertexArray(null);
+  gl.depthMask(true);
+  gl.disable(gl.BLEND);
+  gl.useProgram(program);
+}
+
 function drawFountain(t) {
     gl.useProgram(fountainProgram);
     gl.uniformMatrix4fv(fountainUniforms.uProjection,false, projection);
@@ -2011,6 +2220,8 @@ function render(time) {
   drawDuck(duck, drawDuckPart);
   drawDuckEyes();
   drawStars(t);
+  updateSmoke(t);
+  drawSmoke();
   drawFountainStream(t);
   drawFountain(t);
   if(reflectionFrame++ % REFLECTION_UPDATE_EVERY === 0) updateReflectionCube(t);
