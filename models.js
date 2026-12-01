@@ -1049,7 +1049,7 @@ function createBuilding(o){
     chimneyTops.push([c.x, top+0.27, c.z]);
   }
 
-  return {walls:finishMesh(walls), floor:finishMesh(floor), roof:finishMesh(roof), chimney:finishMesh(chimney), flue: finishMesh(flue), chimneyTops, windows};
+  return {walls:finishMesh(walls), floor:finishMesh(floor), roof:finishMesh(roof), chimney:finishMesh(chimney), flue: finishMesh(flue), chimneyTops, windows, width:o.width, depth:o.depth};
 }
 
 function createDuck(duckParts)
