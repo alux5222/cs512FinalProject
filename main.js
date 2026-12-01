@@ -1238,10 +1238,12 @@ const glassMesh = createMesh(createWindowGlass(house.windows, 0.1, 0.02));
 const pondMesh = createMesh(createPond(128, PondRadius, PondRadius));
 const pondRocksMesh = createMesh(createPondRocks(PondRadius-0.5, PondRadius-0.5, 200));
 const mountainMesh = createMesh(createMountain(300, 30, 220));
-const sunMesh = createMesh(createSphere(100,4));
-const moonMesh = createMesh(createSphere(100,4));
-const starMesh = createStarMesh(createStars(2500, 130));
-const skyMesh = createMesh(createSphere(64, 200));
+const sunMesh = createMesh(createSphere(100,23.5));
+const moonMesh = createMesh(createSphere(100,23.5));
+const starMesh = createStarMesh(createStars(2500, 700));
+const skyMesh = createMesh(createSphere(64, 900));
+const benchMesh = createMesh(createCube());
+
 const fountainDiskMesh = createMesh(createDisk(PondRadius,128));
 const fountainCylinderMesh = createMesh(createCylinder(64));
 function loadTexture(url) {
@@ -1284,6 +1286,23 @@ const HORIZONTAL_RADIUS = 500;
 const VERTICAL_RADIUS = 500;
 let isDaytime = true;
 const HOUSE_OFFSET = [-80, 0, -45];
+
+const benchParts = {
+    wood: {
+        mesh: benchMesh,
+        texture: null,
+        mapping: 2,
+        color: [0.48, 0.28, 0.13]
+    },
+
+    metal: {
+        mesh: benchMesh,
+        texture: null,
+        mapping: 2,
+        color: [0.12, 0.13, 0.14]
+    }
+};
+
 const objects = [
   { mesh: groundMesh, texture: groundTexture, mapping: BUMP_MAPPING, offset: [0, 0, 0] },
   { mesh: circularPavementMesh, texture: pavementTexture, mapping: BUMP_MAPPING, offset: [0, 0.05, 0] },
@@ -1327,6 +1346,7 @@ const treeParts = {
 
 const forest = createForest();
 const lamps = createLamps();
+const benches = createBenches();
 
 // Street lamp light (the bulb sits 3.45 up the lamp, see drawLamp in trees.js)
 const LAMP_BULB_HEIGHT = 3.45 * TREE_SCALE;
@@ -1621,6 +1641,8 @@ function renderShadowMap(lightSpaceMatrix) {
     drawForest(forest, treeParts, drawShadowPart);
     drawLamps(lamps, treeParts, drawShadowPart);
     drawDuck(duck, drawShadowPart);
+    drawBenches(benches, benchParts, drawShadowPart);
+
 
     // Restore the default framebuffer
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -2058,6 +2080,8 @@ function updateReflectionCube(t){
     drawForest(forest, treeParts, drawPart);
     drawLamps(lamps, treeParts, drawPart);
     drawStars(t);
+    drawBenches(benches, benchParts, drawPart);
+
   }
   ({view, rotation, cameraTurn, projection} = saved);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -2308,7 +2332,7 @@ function render(time) {
     if (mesh === fountainDiskMesh || mesh === fountainCylinderMesh) {
         gl.uniform1f(uShadowStrength, 0.0);
     } else {
-        gl.uniform1f(uShadowStrength, 1.0);
+        gl.uniform1f(uShadowStrength, snowing ? 0.0 : 1.0);
     }
     if (mesh === pondRocksMesh) {
         gl.uniform3f(uColor, 0.34, 0.32, 0.29);
@@ -2335,6 +2359,7 @@ function render(time) {
   drawPondRocks();
   drawForest(forest, treeParts, drawPart);
   drawLamps(lamps, treeParts, drawPart);
+  drawBenches(benches, benchParts, drawPart);
   drawDuck(duck, drawDuckPart);
   drawDuckEyes();
   drawStars(t);
