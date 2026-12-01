@@ -68,7 +68,6 @@ function createPlane(size) {
     positions: vertices, normals, tangents, texCoords, indices
   };
 }  
-
 function createCylinder(segments = 64, uRepeat = 3) {
   const positions = [], normals = [], tangents = [], texCoords = [], indices = [];
 
@@ -118,7 +117,6 @@ function createCylinder(segments = 64, uRepeat = 3) {
     indices: new Uint16Array(indices)
   };
 }
-
 function createSphere(segment, radius) {
   const position = [];
   const normals = [];
@@ -391,7 +389,7 @@ function createTorus(R, r, segMajor, segMinor) {
     indices: new Uint16Array(indices)
   };
 }
-function createDisk(segments = 64) {
+function createDisk(radius = 15, segments = 64) {
     const positions = [0, 0, 0];
     const normals = [0, 1, 0];
     const tangents = [1, 0, 0];
@@ -401,10 +399,10 @@ function createDisk(segments = 64) {
         const angle = (i / segments) * Math.PI * 2;
         const x = Math.cos(angle);
         const z = Math.sin(angle);
-        positions.push(x, 0, z);
+        positions.push(x * radius, 0, z * radius);
         normals.push(0, 1, 0);
         tangents.push(1, 0, 0);
-        texCoords.push((x + 1) / 2,(1 - z) / 2);
+        texCoords.push((x + 1) / 2, (1 - z) / 2);
     }
     for (let i = 1; i <= segments; i++) {
         indices.push(0, i + 1, i);
