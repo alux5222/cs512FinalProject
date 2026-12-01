@@ -1238,10 +1238,12 @@ const glassMesh = createMesh(createWindowGlass(house.windows, 0.1, 0.02));
 const pondMesh = createMesh(createPond(128, PondRadius, PondRadius));
 const pondRocksMesh = createMesh(createPondRocks(PondRadius-0.5, PondRadius-0.5, 200));
 const mountainMesh = createMesh(createMountain(300, 30, 220));
-const sunMesh = createMesh(createSphere(100,4));
-const moonMesh = createMesh(createSphere(100,4));
-const starMesh = createStarMesh(createStars(2500, 130));
-const skyMesh = createMesh(createSphere(64, 200));
+const sunMesh = createMesh(createSphere(100,23.5));
+const moonMesh = createMesh(createSphere(100,23.5));
+const starMesh = createStarMesh(createStars(2500, 700));
+const skyMesh = createMesh(createSphere(64, 900));
+const benchMesh = createMesh(createCube());
+
 const fountainDiskMesh = createMesh(createDisk(PondRadius,128));
 const fountainCylinderMesh = createMesh(createCylinder(64));
 function loadTexture(url) {
@@ -2330,7 +2332,7 @@ function render(time) {
     if (mesh === fountainDiskMesh || mesh === fountainCylinderMesh) {
         gl.uniform1f(uShadowStrength, 0.0);
     } else {
-        gl.uniform1f(uShadowStrength, 1.0);
+        gl.uniform1f(uShadowStrength, snowing ? 0.0 : 1.0);
     }
     if (mesh === pondRocksMesh) {
         gl.uniform3f(uColor, 0.34, 0.32, 0.29);
