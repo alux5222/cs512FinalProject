@@ -133,7 +133,7 @@ float calculateShadow(vec4 lightSpacePosition, vec3 N, vec3 L) {
     // Convert from [-1, 1] to [0, 1]
     projected = projected * 0.5 + 0.5;
 
-    // Outside the shadow map's boundaries
+    // Outside the shadow map boundaries
     if (projected.x < 0.0 || projected.x > 1.0 ||
         projected.y < 0.0 || projected.y > 1.0 ||
         projected.z < 0.0 || projected.z > 1.0) {
@@ -141,11 +141,6 @@ float calculateShadow(vec4 lightSpacePosition, vec3 N, vec3 L) {
         return 0.0;
     }
 
-    // Closest surface to the light
-    float closestDepth =
-        texture(uShadowMap, projected.xy).r;
-
-    // Depth of the current fragment
     float currentDepth = projected.z;
 
     // Prevent self-shadowing artifacts
@@ -153,8 +148,30 @@ float calculateShadow(vec4 lightSpacePosition, vec3 N, vec3 L) {
         0.002 * (1.0 - dot(N, L)),
         0.0005
     );
-    float shadow =currentDepth - bias > closestDepth ? 1.0 : 0.0;
-    return shadow;
+
+    // Size of one pixel in the shadow map
+    vec2 texelSize =
+        1.0 / vec2(textureSize(uShadowMap, 0));
+
+    float shadow = 0.0;
+
+    // Percentage Closer Filtering (3x3)
+    for (int x = -1; x <= 1; x++) {
+        for (int y = -1; y <= 1; y++) {
+
+            vec2 offset = vec2(x, y) * texelSize * 1.5;
+            float closestDepth = texture(
+                uShadowMap,
+                projected.xy + offset
+            ).r;
+
+            shadow += currentDepth - bias > closestDepth
+                ? 1.0 : 0.0;
+        }
+    }
+
+    // Average the nine shadow samples
+    return shadow / 9.0;
 }
 // Light from the street lamps on a surface with normal N and diffuse color Kd
 vec3 lampLightAt(vec3 N, vec3 Kd) {
@@ -282,6 +299,7 @@ void main() {
         if (uLightIntensity < 0.3) {specularLight *= 0.35;}
         // Shadows
         float shadow = calculateShadow(vLightSpacePosition, N, L);
+        shadow *= uShadowStrength;
         vec3 finalWater = ambient + (1.0 - shadow) * (diffuseLight + specularLight);
 
         // ICE look: pale blue-white with thin cracks, a soft shine, and snow on top in winter
