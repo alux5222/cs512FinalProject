@@ -1243,6 +1243,10 @@ const sunMesh = createMesh(createSphere(100,23.5));
 const moonMesh = createMesh(createSphere(100,23.5));
 const starMesh = createStarMesh(createStars(2500, 700));
 const skyMesh = createMesh(createSphere(64, 900));
+const benchMesh = createMesh(createCube());
+
+
+
 function loadTexture(url) {
   const texture = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -1282,6 +1286,23 @@ const HORIZONTAL_RADIUS = 500;
 const VERTICAL_RADIUS = 500;
 let isDaytime = true;
 const HOUSE_OFFSET = [-80, 0, -45];
+
+const benchParts = {
+    wood: {
+        mesh: benchMesh,
+        texture: null,
+        mapping: 2,
+        color: [0.48, 0.28, 0.13]
+    },
+
+    metal: {
+        mesh: benchMesh,
+        texture: null,
+        mapping: 2,
+        color: [0.12, 0.13, 0.14]
+    }
+};
+
 const objects = [
   { mesh: groundMesh, texture: groundTexture, mapping: BUMP_MAPPING, offset: [0, 0, 0] },
   { mesh: circularPavementMesh, texture: pavementTexture, mapping: BUMP_MAPPING, offset: [0, 0.05, 0] },
@@ -1323,6 +1344,7 @@ const treeParts = {
 
 const forest = createForest();
 const lamps = createLamps();
+const benches = createBenches();
 
 // Street lamp light (the bulb sits 3.45 up the lamp, see drawLamp in trees.js)
 const LAMP_BULB_HEIGHT = 3.45 * TREE_SCALE;
@@ -1621,6 +1643,8 @@ function renderShadowMap(lightSpaceMatrix) {
     drawForest(forest, treeParts, drawShadowPart);
     drawLamps(lamps, treeParts, drawShadowPart);
     drawDuck(duck, drawShadowPart);
+    drawBenches(benches, benchParts, drawShadowPart);
+
 
     // Restore the default framebuffer
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -2050,6 +2074,8 @@ function updateReflectionCube(t){
     drawForest(forest, treeParts, drawPart);
     drawLamps(lamps, treeParts, drawPart);
     drawStars(t);
+    drawBenches(benches, benchParts, drawPart);
+
   }
   ({view, rotation, cameraTurn, projection} = saved);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -2298,6 +2324,7 @@ function render(time) {
   drawPondRocks();
   drawForest(forest, treeParts, drawPart);
   drawLamps(lamps, treeParts, drawPart);
+  drawBenches(benches, benchParts, drawPart);
   drawDuck(duck, drawDuckPart);
   drawDuckEyes();
   drawStars(t);
