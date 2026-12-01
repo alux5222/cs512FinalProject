@@ -33,12 +33,20 @@ function resetFlake(snow, i, anyHeight) {
 
 // move every flake forward by dt seconds.
 // roof = {x0, x1, z0, z1, roofTop}: a flake that falls onto it lands on the roof (it never gets inside)
-function updateSnow(snow, dt, time, roof) {
+// wind = [x, y, z] velocity of the wind (optional): the flakes are blown along with it
+function updateSnow(snow, dt, time, roof, wind) {
   const p = snow.positions;
+  const wx = wind ? wind[0] : 0, wz = wind ? wind[2] : 0;
   for (let i = 0; i < snow.count; i++) {
     p[i * 3 + 1] -= 2.5 * snow.speeds[i] * dt;              // fall slowly (snow is light)
-    p[i * 3] += Math.sin(time * 1.5 + i) * 0.4 * dt;        // drift side to side
-    p[i * 3 + 2] += Math.cos(time * 1.2 + i) * 0.4 * dt;
+    p[i * 3] += (Math.sin(time * 1.5 + i) * 0.4 + wx) * dt;     // drift side to side + wind
+    p[i * 3 + 2] += (Math.cos(time * 1.2 + i) * 0.4 + wz) * dt;
+
+    // blown past the edge of the snow area: come back in on the other side
+    if (p[i * 3] > SNOW_AREA) p[i * 3] -= 2 * SNOW_AREA;
+    if (p[i * 3] < -SNOW_AREA) p[i * 3] += 2 * SNOW_AREA;
+    if (p[i * 3 + 2] > SNOW_AREA) p[i * 3 + 2] -= 2 * SNOW_AREA;
+    if (p[i * 3 + 2] < -SNOW_AREA) p[i * 3 + 2] += 2 * SNOW_AREA;
 
     const x = p[i * 3], y = p[i * 3 + 1], z = p[i * 3 + 2];
     const onRoof = roof && x > roof.x0 && x < roof.x1 && z > roof.z0 && z < roof.z1 && y < roof.roofTop;

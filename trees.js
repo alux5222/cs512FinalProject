@@ -59,11 +59,32 @@ function createLamps() {
   return lamps;
 }
 
-function drawForest(trees, parts, drawPart) {
+// wind = { strength, angle, time } from main.js (leave it out and the trees stand still)
+function drawForest(trees, parts, drawPart, wind) {
   for (let i = 0; i < trees.length; i++) {
-    if (trees[i].type === "aspen") drawAspen(trees[i], parts, drawPart);
-    else drawFir(trees[i], parts, drawPart);
+    if (trees[i].type === "aspen") drawAspen(trees[i], parts, drawPart, wind);
+    else drawFir(trees[i], parts, drawPart, wind);
   }
+}
+
+// ---------------------------------------------------------------- wind
+// The wind bends every JOINT of a tree a little. Because each part is drawn in its parent's
+// frame, a bend at a lower joint carries everything above it along (forward kinematics):
+//   M_world(child) = M_world(parent) * M_local(child)
+// so the top of the tree moves the most, like a real tree.
+
+// rotation that leans +y toward the wind direction by `amount` radians
+function windBend(wind, amount) {
+  return multiply(rotateY(wind.angle), multiply(rotateZ(-amount), rotateY(-wind.angle)));
+}
+
+// how far one joint bends right now: a steady lean + a sway that comes and goes in gusts.
+// lag delays the sway for parts higher up, so the motion travels up the tree.
+function jointAngle(wind, tree, lean, sway, speed, lag) {
+  if (!wind || wind.strength <= 0) return 0;
+  const phase = tree.x * 0.37 + tree.z * 0.23;                 // every tree moves a bit differently
+  const gust = 0.5 + 0.5 * Math.sin(wind.time * 0.5 + phase * 0.3);   // gusts come and go
+  return wind.strength * (lean + sway * gust * Math.sin(wind.time * speed + phase - lag));
 }
 
 function drawLamps(lamps, parts, drawPart) {
@@ -71,44 +92,68 @@ function drawLamps(lamps, parts, drawPart) {
 }
 
 // ---------------------------------------------------------------- aspen
-function drawAspen(tree, parts, drawPart) {
+function drawAspen(tree, parts, drawPart, wind) {
   const base = multiply(translate(tree.x, tree.y, tree.z), scale(tree.size, tree.size, tree.size));
+  const still = !wind || wind.strength <= 0;
+
+  // joint 0 (ground): the whole tree leans a little in the wind
+  //   coordinate transform for the lower trunk = T(base) * R(joint 0)
+  const lower = still ? base : multiply(base, windBend(wind, jointAngle(wind, tree, 0.06, 0.07, 1.8, 0)));
 
   // level 0: lower trunk, y = 0 to 3.6 (the cylinder goes from -1 to 1, so scale and lift it)
-  drawPart(parts.aspenTrunk, multiply(base, multiply(translate(0, 1.8, 0), scale(0.16, 1.8, 0.16))));
+  //   segment transform (only for drawing this part, not passed to the children) = T * S
+  drawPart(parts.aspenTrunk, multiply(lower, multiply(translate(0, 1.8, 0), scale(0.16, 1.8, 0.16))));
+
+  // joint 1 (top of the lower trunk): the thinner upper trunk bends more, a moment later
+  //   coordinate transform = M(lower) * T(0, 3.6, 0) * R(joint 1)
+  let upper = multiply(lower, translate(0, 3.6, 0));
+  if (!still) upper = multiply(upper, windBend(wind, jointAngle(wind, tree, 0.10, 0.12, 1.8, 0.5)));
 
   // level 1: upper trunk, thinner, y = 3.6 to 6.2
-  const upper = multiply(base, translate(0, 3.6, 0));
   drawPart(parts.aspenTrunk, multiply(upper, multiply(translate(0, 1.3, 0), scale(0.1, 1.3, 0.1))));
 
-  // branches: thin sticks going up and out, turning around the trunk as they go up
+  // branches: thin sticks going up and out, turning around the trunk as they go up.
+  // each branch has its own joint where it meets the trunk and flutters faster than the trunk.
   for (let i = 0; i < 11; i++) {
     const height = 1.7 + i * 0.38;                               // where on the trunk
-    const frame = height < 3.6 ? base : upper;                   // attach to the lower or upper trunk
+    const frame = height < 3.6 ? lower : upper;                  // attach to the lower or upper trunk
     const y = height < 3.6 ? height : height - 3.6;
-    const branch = multiply(frame, multiply(translate(0, y, 0),
+    let joint = translate(0, y, 0);
+    if (!still) joint = multiply(joint, windBend(wind, jointAngle(wind, tree, 0.10, 0.30, 3.5, 1.0 + i * 0.7)));
+    const branch = multiply(frame, multiply(joint,
       multiply(rotateY(i * 2.4), rotateZ(0.6 + 0.15 * Math.sin(i * 3.1)))));   // lean 35-45 degrees out
     const length = 0.5 + 0.15 * Math.sin(i * 1.3);
     drawPart(parts.aspenBranch, multiply(branch, multiply(translate(0, length, 0), scale(0.035, length, 0.035))));
   }
 
-  // level 2: the crown of leaves, centered on the upper trunk
-  drawPart(parts.aspenCrowns[tree.crown], multiply(upper, translate(0, 0.4, 0)));
+  // level 2: the crown of leaves, centered on the upper trunk.
+  // joint 2: the crown rides on the upper trunk and adds its own small, quick shake
+  let crown = multiply(upper, translate(0, 0.4, 0));
+  if (!still) crown = multiply(crown, windBend(wind, jointAngle(wind, tree, 0.05, 0.10, 2.8, 0.9)));
+  drawPart(parts.aspenCrowns[tree.crown], crown);
 }
 
 // ---------------------------------------------------------------- fir
-function drawFir(tree, parts, drawPart) {
+function drawFir(tree, parts, drawPart, wind) {
   const base = multiply(translate(tree.x, tree.y, tree.z), scale(tree.size, tree.size, tree.size));
+  const still = !wind || wind.strength <= 0;
 
-  // trunk: y = 0 to 1.8
-  drawPart(parts.firTrunk, multiply(base, multiply(translate(0, 0.9, 0), scale(0.25, 0.9, 0.25))));
+  // a fir is stiff: a small bend at every joint, but it adds up toward the top
+  function bend(frame, lean, sway, lag) {
+    return still ? frame : multiply(frame, windBend(wind, jointAngle(wind, tree, lean, sway, 1.5, lag)));
+  }
+
+  // joint 0 (ground) and trunk: y = 0 to 1.8
+  const trunk = bend(base, 0.03, 0.03, 0);
+  drawPart(parts.firTrunk, multiply(trunk, multiply(translate(0, 0.9, 0), scale(0.25, 0.9, 0.25))));
 
   // level 1-3: three cones, each sitting on the one below (the cone goes from y = 0 to 1)
-  let tier = multiply(base, translate(0, 0.9, 0));
+  // each cone has a joint where it sits on the one below
+  let tier = bend(multiply(trunk, translate(0, 0.9, 0)), 0.03, 0.04, 0.3);
   drawPart(parts.firNeedles, multiply(tier, scale(2.0, 2.8, 2.0)));
-  tier = multiply(tier, translate(0, 1.6, 0));
+  tier = bend(multiply(tier, translate(0, 1.6, 0)), 0.05, 0.06, 0.6);
   drawPart(parts.firNeedles, multiply(tier, scale(1.6, 2.4, 1.6)));
-  tier = multiply(tier, translate(0, 1.5, 0));
+  tier = bend(multiply(tier, translate(0, 1.5, 0)), 0.07, 0.09, 0.9);
   drawPart(parts.firNeedles, multiply(tier, scale(1.1, 2.0, 1.1)));
 }
 

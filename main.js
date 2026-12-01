@@ -27,7 +27,12 @@ void main() {
   mat3 mv = mat3(uModelView);
   vNormal = transpose(inverse(mv)) * aNormal;
 
-  vLightSpacePosition = uLightSpaceMatrix * uModel * vec4(aPosition, 1.0);
+  // normal offset: look up the shadow map a tiny step off the surface, toward the light,
+  // so thin parts (leaves) do not shadow themselves in a blocky pattern
+  vec3 worldPos = (uModel * vec4(aPosition, 1.0)).xyz;
+  vec3 worldN = normalize(transpose(inverse(mat3(uModel))) * aNormal);
+  if ((uLightSpaceMatrix * vec4(worldN, 0.0)).z > 0.0) worldN = -worldN;   // flip to face the light
+  vLightSpacePosition = uLightSpaceMatrix * vec4(worldPos + worldN * 0.05, 1.0);
   vWorldPos = (uModel * vec4(aPosition, 1.0)).xyz;
 
   vTangent = mv * aTangent;
@@ -46,7 +51,7 @@ in vec3 vNormal;
 in vec3 vTangent;
 in vec2 vTexCoord;
 
-uniform highp sampler2D uShadowMap;
+uniform highp sampler2DShadow uShadowMap;
 uniform float uShadowStrength;
 uniform vec3 uLightDir;
 uniform sampler2D uTexture;
@@ -160,13 +165,11 @@ float calculateShadow(vec4 lightSpacePosition, vec3 N, vec3 L) {
         for (int y = -1; y <= 1; y++) {
 
             vec2 offset = vec2(x, y) * texelSize * 1.5;
-            float closestDepth = texture(
+            // sampler2DShadow: returns 1 if lit, 0 if in shadow (blended between texels)
+            shadow += 1.0 - texture(
                 uShadowMap,
-                projected.xy + offset
-            ).r;
-
-            shadow += currentDepth - bias > closestDepth
-                ? 1.0 : 0.0;
+                vec3(projected.xy + offset, currentDepth - bias)
+            );
         }
     }
 
@@ -1167,8 +1170,12 @@ function createShadowMap(size) {
     const depthTexture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, depthTexture);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24,size, size, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    // LINEAR + compare mode: the GPU compares 4 neighbouring depths and blends the results,
+    // so shadow edges are smooth instead of blocky squares
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
@@ -1218,7 +1225,7 @@ function updateAnimatedTexture(animatedTexture) {
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,video);
     animatedTexture.lastTime = video.currentTime;
 }
-const SHADOW_MAP_SIZE = 2048;
+const SHADOW_MAP_SIZE = 4096;   // more texels = sharper, less blocky shadows
 const shadowMap = createShadowMap(SHADOW_MAP_SIZE);
 console.log("Shadow map:", shadowMap);
 const PondRadius = 15;
@@ -1573,6 +1580,64 @@ function updateTimeUI() {
   if (text !== lastTimeText) { timeLabel.textContent = text; lastTimeText = text; }
 }
 
+// ===================== Wind =====================
+// One wind for the whole scene: it moves the clouds (sky shader), pushes the chimney smoke,
+// blows the snow sideways and bends the trees (trees.js, hierarchical joints).
+//   strength: 0 = calm ... 1 = strong (the slider), a bit stronger in winter
+//   angle:    the direction it blows toward, as an angle around the y axis
+// ---- Compass: the scene is Albuquerque. The Sandia Mountains (the mountains at -z) are
+// north-east of the UNM duck pond: the middle of the range is about 65 degrees from north.
+const MOUNTAIN_BEARING = 65;     // compass bearing (degrees clockwise from north) of the -z direction
+
+// world direction of a compass bearing (0 = north, 90 = east, 180 = south, 270 = west)
+function compassToWorld(bearing) {
+  const a = (bearing - MOUNTAIN_BEARING) * Math.PI / 180;    // angle from -z, turning toward +x
+  return [Math.sin(a), 0, -Math.cos(a)];
+}
+
+// Albuquerque's strong spring wind comes from the west, so it blows toward the east (the Sandias)
+const WIND_FROM = 270;                                       // bearing the wind comes FROM
+const WIND_DIRECTION = compassToWorld(WIND_FROM + 180);      // direction it blows toward
+const WIND = {
+  strength: 0.5,
+  angle: Math.atan2(-WIND_DIRECTION[2], WIND_DIRECTION[0]),
+  time: 0
+};
+const windSlider = document.getElementById("windSlider");
+let windSliderValue = parseFloat(windSlider.value);
+windSlider.addEventListener("input", () => { windSliderValue = parseFloat(windSlider.value); });
+
+function updateWind(t) {
+  WIND.time = t;
+  WIND.strength = windSliderValue * (snowing ? 1.4 : 1.0);
+  // the smoke drifts with the same wind (0.5 on the slider = the old smoke wind)
+  const push = 3.0 * WIND.strength;
+  const len = Math.hypot(WIND_DIRECTION[0], WIND_DIRECTION[2]);
+  SMOKE.wind[0] = WIND_DIRECTION[0] / len * push;
+  SMOKE.wind[2] = WIND_DIRECTION[2] / len * push;
+}
+
+// ---- wind compass (bottom left): N/E/S/W turn with the camera, the arrow shows where the wind blows
+const compassDial = document.getElementById("compassDial");
+const compassArrow = document.getElementById("compassArrow");
+const windText = document.getElementById("windText");
+
+// angle on the screen (0 = up, clockwise) of a world direction, as seen by the camera right now
+function screenAngle(dir) {
+  const v = transformPoint(cameraTurn, dir);          // the direction in camera space
+  return Math.atan2(v[0], -v[2]) * 180 / Math.PI;     // camera looks down -z, so -z is "up" on the screen
+}
+
+function updateCompass() {
+  compassDial.style.transform = "rotate(" + screenAngle(compassToWorld(0)) + "deg)";   // north
+  const s = Math.min(WIND.strength, 1.4) / 1.4;                                   // 0..1
+  compassArrow.style.transform = "rotate(" + screenAngle(WIND_DIRECTION) + "deg) scaleY(" + (0.4 + 0.6 * s) + ")";
+  compassArrow.style.opacity = WIND.strength > 0.01 ? 1 : 0.15;
+  const words = WIND.strength < 0.05 ? "Calm" : WIND.strength < 0.4 ? "Breeze" : WIND.strength < 0.9 ? "Windy" : "Strong";
+  const names = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+  windText.textContent = WIND.strength < 0.05 ? words : words + " from " + names[Math.round(WIND_FROM / 45) % 8];
+}
+
 gl.enable(gl.DEPTH_TEST);
 gl.clearColor(0.53, 0.81, 0.92, 1.0);
 let projection;
@@ -1862,7 +1927,7 @@ function renderShadowMap(lightSpaceMatrix) {
         if (mesh === sunMesh || mesh === moonMesh) continue;
         drawShadowPart({ mesh }, translate(...offset));
     }
-    drawForest(forest, treeParts, drawShadowPart);
+    drawForest(forest, treeParts, drawShadowPart, WIND);
     drawLamps(lamps, treeParts, drawShadowPart);
     drawDuck(duck, drawShadowPart);
     drawBenches(benches, benchParts, drawShadowPart);
@@ -1888,8 +1953,8 @@ function drawSky(t) {
     // Increase cloud coverage during winter
     gl.uniform1f(skyUniforms.uCloudCoverage,snowing ? 0.98 : 0.55);
 
-    // Stronger wind during winter
-    gl.uniform1f(skyUniforms.uCloudSpeed,snowing ? 0.08 : 0.04);
+    // Clouds move with the shared wind (stronger in winter, see updateWind)
+    gl.uniform1f(skyUniforms.uCloudSpeed, 0.01 + 0.06 * WIND.strength);
     const length = Math.hypot(...sunPosition);
     const sunDirection = sunPosition.map(v => v / length);
     gl.uniform3fv(skyUniforms.uSunDirection, isDaytime ? sunDirection : [0, -1, 0]);
@@ -2301,7 +2366,7 @@ function updateReflectionCube(t){
       gl.bindVertexArray(mesh.vao);
       gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
     }
-    drawForest(forest, treeParts, drawPart);
+    drawForest(forest, treeParts, drawPart, WIND);
     drawLamps(lamps, treeParts, drawPart);
     drawStars(t);
     drawBenches(benches, benchParts, drawPart);
@@ -2460,9 +2525,11 @@ function render(time) {
   if (timePlaying && !draggingTime) cycleTime = (cycleTime + dt) % CYCLE;
   updateSunAndMoon(cycleTime);
   updateTimeUI();
+  updateWind(t);
   updateSky();
   updateFlight(dt);
   keepCameraAboveGround(); 
+  updateCompass();
   // generate the shadow map from the light's perspective
   const lightSpaceMatrix = getLightSpaceMatrix();
   renderShadowMap(lightSpaceMatrix);
@@ -2588,7 +2655,7 @@ function render(time) {
   }
   // trees and street lights (trees.js)
   drawPondRocks();
-  drawForest(forest, treeParts, drawPart);
+  drawForest(forest, treeParts, drawPart, WIND);
   drawLamps(lamps, treeParts, drawPart);
   drawBenches(benches, benchParts, drawPart);
   drawDuck(duck, drawDuckPart);
@@ -2602,7 +2669,7 @@ function render(time) {
   drawGlass();
   // particle systems (particles.js)
   if (snowing) {
-    updateSnow(snow, dt, t, HOUSE_SHELTER);
+    updateSnow(snow, dt, t, HOUSE_SHELTER, SMOKE.wind);
     drawParticles(snow);
   }
   requestAnimationFrame(render);
