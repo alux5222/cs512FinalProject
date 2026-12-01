@@ -44,6 +44,41 @@
             background: rgba(255, 255, 255, 0.95);
         }
 
+        /* Time of day slider in the top left corner */
+        #timePanel {
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 14px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.75);
+            font-family: sans-serif;
+            font-size: 15px;
+        }
+
+        #timePanel button {
+            width: 34px;
+            height: 34px;
+            border: none;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.95);
+            cursor: pointer;
+            font-size: 15px;
+        }
+
+        #timeSlider {
+            width: 220px;
+            accent-color: #2a7ab8;
+        }
+
+        #timeLabel {
+            min-width: 44px;
+            font-variant-numeric: tabular-nums;
+        }
+
         #seasonButtons img {
             width: 100%;
             height: 100%;
@@ -54,6 +89,12 @@
 
 <body>
     <canvas id="glcanvas"></canvas>
+
+    <div id="timePanel">
+        <button id="playBtn" title="Pause / play the day">⏸</button>
+        <input id="timeSlider" type="range" min="0" max="24" step="0.05" value="9" title="Time of day (0:00 - 24:00)">
+        <span id="timeLabel">09:00</span>
+    </div>
 
     <div id="seasonButtons">
         <button id="summerBtn" class="active" title="Summer"><img src="images/summer.png" alt="Summer"></button>
