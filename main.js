@@ -69,18 +69,41 @@ uniform float uLampStrength;        // 0 = off (day), 1 = fully on (night)
 uniform float uSnow;                // 0 = no snow (summer) ... 1 = fully covered (winter)
 uniform vec3 uUpDir;                // the world's "up" direction, in camera space
 uniform float uLeaves;              // aspen leaves left on the trees: 1 = all (summer) ... 0 = bare (winter)
+uniform vec4 uShelter;              // house footprint (x0, z0, x1, z1): no snow settles under the roof
+uniform float uShelterY;            // ...below this height (the bottom of the roof)
+
+// POND: freezing and the fountain
+uniform float uIce;                 // 0 = open water ... 1 = frozen all the way to the middle
+uniform float uFountain;            // 0 = fountain off ... 1 = fountain running (drives the ripples)
 
 out vec4 fragColor;
 
 const float bumpScale = 3.0;
 
 // ---- snow helpers ----
-// hash: a random number 0..1 for every grid cell; vnoise: smooth random values in between
-float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float hash(vec2 p) {
+    return fract(
+        sin(dot(p, vec2(127.1, 311.7))) *
+        43758.5453
+    );
+}
+
 float vnoise(vec2 p) {
-  vec2 i = floor(p); vec2 f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
-             mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+
+    vec2 u = f * f * (3.0 - 2.0 * f);
+
+    float a = hash(i);
+    float b = hash(i + vec2(1.0, 0.0));
+    float c = hash(i + vec2(0.0, 1.0));
+    float d = hash(i + vec2(1.0, 1.0));
+
+    return mix(
+        mix(a, b, u.x),
+        mix(c, d, u.x),
+        u.y
+    );
 }
 // How much snow sticks here (0..1).
 //   facingUp: 1 = flat, 0 = wall.  amount: 0..1 (uSnow).  slopeK: how fast steep faces shed snow.
@@ -110,7 +133,7 @@ float calculateShadow(vec4 lightSpacePosition, vec3 N, vec3 L) {
     // Convert from [-1, 1] to [0, 1]
     projected = projected * 0.5 + 0.5;
 
-    // Outside the shadow map's boundaries
+    // Outside the shadow map boundaries
     if (projected.x < 0.0 || projected.x > 1.0 ||
         projected.y < 0.0 || projected.y > 1.0 ||
         projected.z < 0.0 || projected.z > 1.0) {
@@ -118,11 +141,6 @@ float calculateShadow(vec4 lightSpacePosition, vec3 N, vec3 L) {
         return 0.0;
     }
 
-    // Closest surface to the light
-    float closestDepth =
-        texture(uShadowMap, projected.xy).r;
-
-    // Depth of the current fragment
     float currentDepth = projected.z;
 
     // Prevent self-shadowing artifacts
@@ -130,9 +148,43 @@ float calculateShadow(vec4 lightSpacePosition, vec3 N, vec3 L) {
         0.002 * (1.0 - dot(N, L)),
         0.0005
     );
-    float shadow =currentDepth - bias > closestDepth ? 1.0 : 0.0;
-    return shadow;
+
+    // Size of one pixel in the shadow map
+    vec2 texelSize =
+        1.0 / vec2(textureSize(uShadowMap, 0));
+
+    float shadow = 0.0;
+
+    // Percentage Closer Filtering (3x3)
+    for (int x = -1; x <= 1; x++) {
+        for (int y = -1; y <= 1; y++) {
+
+            vec2 offset = vec2(x, y) * texelSize * 1.5;
+            float closestDepth = texture(
+                uShadowMap,
+                projected.xy + offset
+            ).r;
+
+            shadow += currentDepth - bias > closestDepth
+                ? 1.0 : 0.0;
+        }
+    }
+
+    // Average the nine shadow samples
+    return shadow / 9.0;
 }
+// Light from the street lamps on a surface with normal N and diffuse color Kd
+vec3 lampLightAt(vec3 N, vec3 Kd) {
+  vec3 light = vec3(0.0);
+  for (int i = 0; i < NUM_LAMPS; i++) {
+    vec3 toLamp = uLampPos[i] - vPosition;
+    float d = length(toLamp);
+    float attenuation = 1.0 / (1.0 + 0.1 * d + 0.03 * d * d);
+    light += uLampColor * Kd * max(dot(N, toLamp / d), 0.0) * attenuation;
+  }
+  return light;
+}
+
 float waterHeight(vec2 p, float t) {
 
     float h = 0.0;
@@ -155,10 +207,10 @@ float waterHeight(vec2 p, float t) {
 
     float centerFade = exp(-centerDistance * 1.5);
 
-    h += centerRipple * 0.018 * centerFade;
+    h += centerRipple * 0.018 * centerFade * uFountain;   // no fountain, no ripples
 
     // Water impact zone around the fountain
-    float impactRadius = 0.35;
+    float impactRadius = 1.0;   // where the outer spray lands (about 6 units from the middle)
 
     float impactDistance = abs(
         centerDistance - impactRadius
@@ -168,7 +220,7 @@ float waterHeight(vec2 p, float t) {
         impactDistance * 45.0 - t * 8.0
     );
     float impactFade = exp(-impactDistance * 5.0);
-    h += impactRipple * 0.012 * impactFade;
+    h += impactRipple * 0.012 * impactFade * uFountain;
     return h;
 }
 // Calculate animated water normals
@@ -211,6 +263,15 @@ void main() {
         // Animated water surface normals
         vec2 waterUV = (vTexCoord - vec2(0.5)) * 5.0;
         vec3 waterN = calculateWaterNormal(waterUV, uTime);
+
+        // ICE: the pond freezes from the shore inward. fromCenter is 0 in the middle and 1 at the
+        // shore; noise makes the ice edge ragged. As uIce goes 0 -> 1 the ice line moves inward.
+        float fromCenter = length(vTexCoord - vec2(0.5)) * 2.0;
+        float edge = fromCenter + (vnoise(vWorldPos.xz * 0.4) - 0.5) * 0.25;
+        float iceLine = 1.2 - uIce * 1.4;
+        float frozen = smoothstep(iceLine, iceLine + 0.05, edge);
+        waterN = normalize(mix(waterN, vec3(0.0, 0.0, 1.0), frozen));   // ice is flat: no waves
+
         N = normalize(TBN * waterN);
         vec3 L = normalize(uLightDir);
         vec3 V = normalize(-vPosition);
@@ -238,37 +299,26 @@ void main() {
         if (uLightIntensity < 0.3) {specularLight *= 0.35;}
         // Shadows
         float shadow = calculateShadow(vLightSpacePosition, N, L);
+        shadow *= uShadowStrength;
         vec3 finalWater = ambient + (1.0 - shadow) * (diffuseLight + specularLight);
-        fragColor = vec4(finalWater, 1.0);
+
+        // ICE look: pale blue-white with thin cracks, a soft shine, and snow on top in winter
+        if (frozen > 0.0) {
+          float crack = 1.0 - smoothstep(0.0, 0.03, abs(vnoise(vWorldPos.xz * 0.6) - 0.5));
+          vec3 iceColor = mix(vec3(0.55, 0.70, 0.80), vec3(0.88, 0.94, 0.98),
+                              clamp(crack * 0.7 + 0.3 * vnoise(vWorldPos.xz * 2.0), 0.0, 1.0));
+          float iceSnow = snowCoverAt(vWorldPos, 1.0, uSnow * 0.9, 2.4);   // snow settles on the ice too
+          iceColor = mix(iceColor, vec3(0.95, 0.97, 1.0), iceSnow);
+          float iceDiff = max(dot(N, L), 0.0);
+          float iceSpec = pow(max(dot(N, H), 0.0), 40.0) * 0.5 * (1.0 - iceSnow);
+          vec3 iceLit = iceColor * (0.45 * (0.5 + 0.5 * uLightIntensity) + uLightColor * iceDiff * uLightIntensity * 0.8)
+                      + uLightColor * iceSpec * uLightIntensity
+                      + lampLightAt(N, 0.8 * iceColor) * uLampStrength;
+          finalWater = mix(finalWater, iceLit, frozen);
+        }
+        fragColor = vec4(finalWater, 0.53);
         return;
     }
-    if (uMapping == 0) {
-        // Bump mapping: tilt the normal against the gradient of the height field
-        vec2 du = vec2(1.0 / float(textureSize(uTexture, 0).x), 0.0);
-        vec2 dv = vec2(0.0, 1.0 / float(textureSize(uTexture, 0).y));
-        float dhdu = (height(vTexCoord + du) - height(vTexCoord - du)) * 0.5;
-        float dhdv = (height(vTexCoord + dv) - height(vTexCoord - dv)) * 0.5;
-        n = normalize(vec3(-bumpScale * dhdu, -bumpScale * dhdv, 1.0));
-        baseColor = texture(uTexture, vTexCoord).rgb;
-        } else if (uMapping == 2) {
-        // Solid color (fir needles, lamp poles)
-        n = vec3(0.0, 0.0, 1.0);
-        baseColor = uColor;
-    } else if (uMapping == 5) {
-        // Aspen leaves: texCoord.x is a random number for each leaf (see createLeafCluster),
-        // so every leaf gets its own shade of green
-        baseColor = mix(vec3(0.20, 0.40, 0.12), vec3(0.45, 0.62, 0.20), vTexCoord.x);
-        n = vec3(0.0, 0.0, 1.0);
-    } else if (uMapping == 6) {
-        // Aspen bark: plain texture 
-        baseColor = texture(uTexture, vTexCoord).rgb;
-        n = vec3(0.0, 0.0, 1.0);
-    } else {
-        // Normal mapping: the texture stores the tangent-space normal in [0, 1]
-        n = normalize(texture(uTexture, vTexCoord).rgb * 2.0 - 1.0);
-        baseColor = vec3(0.85, 0.65, 0.3);
-    }
-
     // vec3 Ka = 0.2 * baseColor;
     // vec3 Kd = 0.8 * baseColor;
     // vec3 Ks = vec3(0.5);
@@ -313,6 +363,11 @@ void main() {
   } else {
     snowCover = snowCoverAt(vWorldPos, facingUp, uSnow, 2.4);
   }
+  // under the house roof (the floor inside) stays dry
+  if (vWorldPos.x > uShelter.x && vWorldPos.x < uShelter.z &&
+      vWorldPos.z > uShelter.y && vWorldPos.z < uShelter.w && vWorldPos.y < uShelterY) {
+    snowCover = 0.0;
+  }
   // snow is a smooth white layer: it hides the color AND the bumps of the texture under it
   //   the snow is a little uneven (drifts): its brightness varies slightly from place to place
   float drift = 0.95 + 0.05 * vnoise(vWorldPos.xz * 0.8);
@@ -354,19 +409,14 @@ void main() {
         float attenuation = 1.0 / (1.0 + 0.1 * d + 0.03 * d * d);
         lampLight += uLampColor * Kd * lampDiff * attenuation;
     }
-
     float shadow = calculateShadow(vLightSpacePosition, N, L);
-
   // Reduce directional shadows during overcast weather
   shadow *= uShadowStrength;
-
-
   fragColor = vec4(ambient + (1.0 - shadow) * (diffuse + specular) + lampLight * uLampStrength, 1.0);
 }
 `;
 // STAR Vertex Shader
 const STAR_VERTEX_SHADER = `#version 300 es
-
 in vec3 aPosition;
 in float aSize;
 in float aPhase;
@@ -471,95 +521,73 @@ uniform float uWinter;
 
 out vec4 fragColor;
 
-// random hash function for generating noise
-float hash(vec2 p) {
-    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
+// hash: a random number 0..1 for every grid cell; vnoise: smooth random values in between
+float hash3D(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453);    }
 
-float noise(vec2 p) {
+float noise3D(vec3 p) {
 
-    vec2 i = floor(p);
-    vec2 f = fract(p);
+    vec3 i = floor(p);
+    vec3 f = fract(p);
 
-    // Random values at the four corners
-    float a = hash(i);
-    float b = hash(i + vec2(1.0, 0.0));
-    float c = hash(i + vec2(0.0, 1.0));
-    float d = hash(i + vec2(1.0, 1.0));
+    vec3 u = f * f * (3.0 - 2.0 * f);
 
-    // Smooth interpolation
-    vec2 u = f * f * (3.0 - 2.0 * f);
+    // Eight corners of a cube
+    float a = hash3D(i + vec3(0, 0, 0));
+    float b = hash3D(i + vec3(1, 0, 0));
+    float c = hash3D(i + vec3(0, 1, 0));
+    float d = hash3D(i + vec3(1, 1, 0));
+
+    float e = hash3D(i + vec3(0, 0, 1));
+    float f1 = hash3D(i + vec3(1, 0, 1));
+    float g = hash3D(i + vec3(0, 1, 1));
+    float h = hash3D(i + vec3(1, 1, 1));
 
     return mix(
-        mix(a, b, u.x),
-        mix(c, d, u.x),
-        u.y
+        mix(
+            mix(a, b, u.x),
+            mix(c, d, u.x),
+            u.y
+        ),
+        mix(
+            mix(e, f1, u.x),
+            mix(g, h, u.x),
+            u.y
+        ),
+        u.z
     );
 }
 
-// Fractal Brownian Motion (fBm) for cloud generation
-float fbm(vec2 p) {
+float fbm3D(vec3 p) {
+
     float value = 0.0;
     float amplitude = 0.5;
+
     for (int i = 0; i < 5; i++) {
-        value += amplitude * noise(p);
-        // Increase frequency
+
+        value += amplitude * noise3D(p);
+
         p *= 2.0;
-        // Reduce amplitude
         amplitude *= 0.5;
     }
+
     return value;
 }
+
+
 void main() {
     vec3 direction = normalize(vDirection);
-
     // 0 at the horizon, 1 directly overhead
     float height = clamp(direction.y, 0.0, 1.0);
-
     // Summer and winter daytime colors
-    vec3 dayHorizon = mix(
-        vec3(0.75, 0.88, 0.98), //summer
-        vec3(0.20, 0.21, 0.25), //winter
-        uWinter
-    );
-
-    vec3 dayZenith = mix(
-        vec3(0.10, 0.35, 0.75),
-        vec3(0.12, 0.14, 0.18),
-        uWinter
-    );
-
+    vec3 dayHorizon = mix(vec3(0.75, 0.88, 0.98),vec3(0.20, 0.21, 0.25),uWinter);
+    vec3 dayZenith = mix(vec3(0.10, 0.35, 0.75),vec3(0.12, 0.14, 0.18),uWinter);
     // Nighttime colors
-    vec3 nightHorizon = mix(
-        vec3(0.04, 0.06, 0.14),
-        vec3(0.04, 0.05, 0.07),
-        uWinter
-    );
-
-    vec3 nightZenith = mix(
-        vec3(0.005, 0.01, 0.04),
-        vec3(0.015, 0.02, 0.03),
-        uWinter
-    );
-
+    vec3 nightHorizon = mix(vec3(0.04, 0.06, 0.14), vec3(0.04, 0.05, 0.07),uWinter);
+    vec3 nightZenith = mix(vec3(0.005, 0.01, 0.04),vec3(0.015, 0.02, 0.03),uWinter);
     // Sunrise and sunset colors
-    vec3 sunsetHorizon = mix(
-        vec3(1.0, 0.35, 0.08),
-        vec3(0.48, 0.45, 0.43),
-        uWinter
-    );
-
-    vec3 horizon = mix(
-        nightHorizon,
-        dayHorizon,
-        uDaylight
-    );
-
-    vec3 zenith = mix(
-        nightZenith,
-        dayZenith,
-        uDaylight
-    );
+    vec3 sunsetHorizon = mix(vec3(1.0, 0.35, 0.08),vec3(0.48, 0.45, 0.43),uWinter);
+    vec3 horizon = mix(nightHorizon,dayHorizon,uDaylight);
+    vec3 zenith = mix(nightZenith,dayZenith,uDaylight);
 
     // Sunrise and sunset intensity
     float twilight = 1.0 - smoothstep(0.0, 0.35, abs(uSunDirection.y));
@@ -567,34 +595,27 @@ void main() {
     float sunFacing = max(dot(direction, uSunDirection), 0.0);
     horizon = mix(horizon, sunsetHorizon, twilight * pow(sunFacing, 2.0));
     // Atmospheric gradient
-    vec3 skyColor = mix(
-        horizon,
-        zenith,
-        pow(height, 0.6)
-    );
-
+    vec3 skyColor = mix(horizon,zenith,pow(height, 0.6));
     //make the winter sky darker
     float horizonDarkening = 1.0 - 0.60 * uWinter * (1.0 - height);
     skyColor *= horizonDarkening;
 
     // Only generate clouds above the horizon
-    if (direction.y > 0.0) {
+    if (direction.y > -0.15) {
 
-      // Project the viewing direction onto a cloud layer
-      vec2 cloudUV =
-          direction.xz / max(direction.y, 0.08);
+    float cloudScale = mix(4.0, 2.5, uWinter);
 
-      // Cloud formation scale
-      cloudUV *= 1.5;
+    vec3 cloudPosition = direction * cloudScale;
 
-      // Animate clouds using wind
-      cloudUV += vec2(
-          uTime * uCloudSpeed,
-          uTime * uCloudSpeed * 0.3
-      );
+    // Animate the clouds using wind
+    cloudPosition += vec3(
+        uTime * uCloudSpeed,
+        0.0,
+        uTime * uCloudSpeed * 0.3
+    );
 
-      // Generate procedural cloud density
-      float cloudNoise = fbm(cloudUV);
+    // Generate spherical cloud formations
+    float cloudNoise = fbm3D(cloudPosition);
 
       // Convert noise into cloud formations
       float cloud = smoothstep(
@@ -603,10 +624,14 @@ void main() {
           cloudNoise
       );
 
-      // Fade clouds near the horizon
-      cloud *= smoothstep(
-          0.03, 0.15, direction.y
-      );
+    // Extend dome clouds toward the horizon
+    float horizonCloudFade = mix(
+        smoothstep(-0.05, 0.10, direction.y),  // Summer
+        smoothstep(-0.15, -0.02, direction.y), // Winter
+        uWinter
+    );
+
+    cloud *= horizonCloudFade;
 
       // Cloud colors
     vec3 dayCloudColor = mix(
@@ -650,8 +675,10 @@ void main() {
           cloud * mix(0.9, 1.0, uWinter)
       );
       // add some additional darkness during winter
-      skyColor *= mix(1.0, 0.75, uWinter);
     }
+    
+    skyColor *= mix(1.0, 0.75, uWinter);
+
     fragColor = vec4(skyColor, 1.0);
 }
 `;
@@ -779,7 +806,6 @@ out float vAge;
 out float vSeed;
 
 void main() {
-
   vec4 p = uView * vec4(aCenter, 1.0);
   p.xy += aCorner * aParams.x;
   vUV = aCorner;
@@ -808,13 +834,13 @@ void main() {
   vec3 light = mix(vec3(0.25, 0.28, 0.38), uLightColor, uLightStrength);
   fragColor = vec4(base*light, shape*fadeIn*fadeOut*0.55);
 }`;
-
 const FOUNTAIN_VERTEX_SHADER = `#version 300 es
 precision highp float;
 in float aParticleID;
 uniform mat4 uModelView;
 uniform mat4 uProjection;
 uniform float uTime;
+uniform float uStrength;   // 1 = full fountain ... 0 = off (winter): the arcs shrink as it winds down
 out float vAlpha;
 
 void main() {
@@ -823,16 +849,16 @@ void main() {
     float angle = id * 2.399963;
     // Alternate between central jet and outer sprays
     float sprayType = step(0.65, fract(id * 0.37));
-    float lifetime = mix(1.2, 1.8, fract(id * 0.83));
+    float lifetime = mix(1.7, 1.95, fract(id * 0.83));   // about the time a drop takes to fall back
     float t = mod(uTime * 0.9 + id * 0.13, lifetime);
     // Central stream
     float centralSpeed = 7.0;
     // Outer spray
     float spraySpeed = 5.0;
-    float horizontalSpeed = mix(0.0, 2.0, sprayType);
+    float horizontalSpeed = mix(0.0, 3.5, sprayType) * (0.8 + 0.4 * fract(id * 0.61)) * uStrength;   // outer spray reaches ~6 units out
     float speed = 1.5 + fract(id * 0.37) * 2.0;
     // Gravity
-    float y = 7.0 * t - 4.9 * t * t;
+    float y = 9.0 * uStrength * t - 4.9 * t * t;   // launched at 9 units/s: peaks about 4 units high
     // Outward movement
     float distance = horizontalSpeed * t;
     // Slightly curved spray trajectories
@@ -849,8 +875,8 @@ void main() {
     vec4 viewPosition = uModelView * vec4(position, 1.0);
     gl_Position = uProjection * viewPosition;
     // Larger particles near the camera
-    gl_PointSize = clamp(9.0 / max(-viewPosition.z, 1.0),3.0,8.0);
-    vAlpha = 1.0 - smoothstep(0.0, lifetime, t);
+    gl_PointSize = clamp(250.0 / max(-viewPosition.z, 1.0), 2.0, 16.0);   // ~6 px from the default camera
+    vAlpha = (1.0 - smoothstep(0.0, lifetime, t)) * uStrength;
 }`;
 const FOUNTAIN_FRAGMENT_SHADER = `#version 300 es
 precision highp float;
@@ -858,17 +884,20 @@ in float vAlpha;
 out vec4 fragColor;
 void main() {
     vec2 uv = gl_PointCoord - vec2(0.5);
-    // Elongated droplet shape
     uv.y *= 1.7;
     float dist = length(uv);
     if (dist > 0.5) discard;
-    // Bright center
-    float center = 1.0 - smoothstep(0.0, 0.25, dist);
-    // Soft outer edge
-    float edge = 1.0 - smoothstep(0.2, 0.5, dist);
-    // Water color
-    vec3 waterColor = mix(vec3(0.35, 0.65, 0.85),vec3(0.85, 0.95, 1.0),center);
-    float alpha = edge * vAlpha * 0.85;
+    // Soft, translucent edges
+    float center = 1.0 - smoothstep(0.0, 0.3, dist);
+    float edge = 1.0 - smoothstep(0.15, 0.5, dist);
+    // Pale, nearly transparent water
+    vec3 waterColor = mix(
+    vec3(0.85, 0.93, 0.97),
+    vec3(1.0, 1.0, 1.0),
+    center
+);
+
+    float alpha = edge * vAlpha * 0.7;
     fragColor = vec4(waterColor, alpha);
 }`;
 const FOUNTAIN_STREAM_VERTEX_SHADER = `#version 300 es
@@ -876,6 +905,7 @@ precision highp float;
 uniform mat4 uModelView;
 uniform mat4 uProjection;
 uniform float uTime;
+uniform float uStrength;   // the stream gets shorter as the fountain turns off
 out float vAcross;
 out float vHeight;
 void main() {
@@ -889,11 +919,11 @@ void main() {
         vec2( 1.0, 1.0)
     );
     vec2 corner = corners[gl_VertexID];
-    float height = corner.y * 4.5;
+    float height = corner.y * 4.2 * uStrength;
     // Narrower toward the top
-    float width = mix(0.12, 0.025, corner.y);
+    float width = mix(0.30, 0.07, corner.y);
     // Subtle stream movement
-    float wobble = sin(corner.y * 8.0 - uTime * 5.0) * 0.018 * corner.y;
+    float wobble = sin(corner.y * 8.0 - uTime * 5.0) * 0.04 * corner.y;
     vec4 position = uModelView * vec4(0.0, height, 0.0, 1.0);
     // Offset horizontally in camera space
     position.x += corner.x * width + wobble;
@@ -907,15 +937,20 @@ in float vAcross;
 in float vHeight;
 out vec4 fragColor;
 void main() {
-    // Softer edges
-    float edge = 1.0 - smoothstep(  0.65, 1.0, abs(vAcross));
-    // Bright central highlight
-    float highlight = exp(-vAcross * vAcross * 18.0);
-    // Slight transparency variation along the stream
-    float alpha = edge * (0.45 + highlight * 0.35);
-    // Fade the very top slightly
-    alpha *= 1.0 - 0.2 * vHeight;
-    vec3 waterColor = mix(vec3(0.30, 0.65, 0.85),vec3(0.85, 0.96, 1.0),highlight);
+    // Soft transparent edges
+    float edge = 1.0 - smoothstep(0.25, 1.0, abs(vAcross));
+    // Narrow, subtle central highlight
+    float highlight = exp(-vAcross * vAcross * 12.0);
+    // Lower overall opacity
+    float alpha = edge * (0.12 + highlight * 0.22);
+    // Fade near the top
+    alpha *= 1.0 - 0.3 * vHeight;
+    // Light blue-white water
+    vec3 waterColor = mix(
+        vec3(0.72, 0.86, 0.93),
+        vec3(1.0, 1.0, 1.0),
+        highlight
+    );
     fragColor = vec4(waterColor, alpha);
 }`;
 // PARTICLES (snow, and later the fountain): every particle is drawn as a point (gl.POINTS),
@@ -930,7 +965,6 @@ void main() {
   gl_Position = uProjection * p;
   gl_PointSize = uPointSize / -p.z;     // closer particles are bigger
 }`;
-
 const PARTICLE_FRAGMENT_SHADER = `#version 300 es
 precision mediump float;
 uniform vec3 uColor;        // white for snow, light blue for water...
@@ -941,7 +975,6 @@ void main() {
   if (d > 0.5) discard;                          // cut the square point into a circle
   fragColor = vec4(uColor * uBrightness, 1.0 - d * 2.0);   // see-through at the edge
 }`;
-
 // WebGL setup
 const canvas = document.getElementById("glcanvas");
 const gl = canvas.getContext("webgl2");
@@ -963,7 +996,6 @@ function createProgram(vsSource, fsSource) {
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
   return prog;
 }
-
 const program = createProgram(VERTEX_SHADER,FRAGMENT_SHADER);
 const starProgram = createProgram(STAR_VERTEX_SHADER,STAR_FRAGMENT_SHADER);
 const shadowProgram = createProgram(SHADOW_VERTEX_SHADER,SHADOW_FRAGMENT_SHADER);
@@ -998,6 +1030,10 @@ const shadowUniforms = {uLightSpaceMatrix: gl.getUniformLocation(shadowProgram, 
 const uSnow = gl.getUniformLocation(program, "uSnow");
 const uUpDir = gl.getUniformLocation(program, "uUpDir");
 const uLeaves = gl.getUniformLocation(program, "uLeaves");
+const uShelter = gl.getUniformLocation(program, "uShelter");
+const uShelterY = gl.getUniformLocation(program, "uShelterY");
+const uIce = gl.getUniformLocation(program, "uIce");
+const uFountain = gl.getUniformLocation(program, "uFountain");
 
 const uModel = gl.getUniformLocation(program, "uModel");
 const uLightSpaceMatrix = gl.getUniformLocation(program, "uLightSpaceMatrix");
@@ -1017,14 +1053,18 @@ const uShadowStrength = gl.getUniformLocation(program, "uShadowStrength");
 // };
 
 const skyUniforms = {
-  uModelView: gl.getUniformLocation(skyProgram, "uModelView"),
-  uProjection: gl.getUniformLocation(skyProgram, "uProjection"),
-  uDaylight: gl.getUniformLocation(skyProgram, "uDaylight"),
-  uSunDirection: gl.getUniformLocation(skyProgram, "uSunDirection"),
-  // cloud uniforms
-  uTime: gl.getUniformLocation(skyProgram, "uTime"),
-  uCloudCoverage: gl.getUniformLocation(skyProgram, "uCloudCoverage"),
-  uCloudSpeed: gl.getUniformLocation(skyProgram, "uCloudSpeed"),
+    uModelView: gl.getUniformLocation(skyProgram, "uModelView"),
+    uProjection: gl.getUniformLocation(skyProgram, "uProjection"),
+    uDaylight: gl.getUniformLocation(skyProgram, "uDaylight"),
+    uSunDirection: gl.getUniformLocation(skyProgram, "uSunDirection"),
+
+    // Cloud uniforms
+    uTime: gl.getUniformLocation(skyProgram, "uTime"),
+    uCloudCoverage: gl.getUniformLocation(skyProgram, "uCloudCoverage"),
+    uCloudSpeed: gl.getUniformLocation(skyProgram, "uCloudSpeed"),
+
+    // Winter uniform
+    uWinter: gl.getUniformLocation(skyProgram, "uWinter")
 };
 
 const duckEyeUniforms = {
@@ -1062,11 +1102,13 @@ const fountainStreamProgram = createProgram(
 const fountainStreamUniforms = {
     uModelView: gl.getUniformLocation(fountainStreamProgram, "uModelView"),
     uProjection: gl.getUniformLocation(fountainStreamProgram, "uProjection"),
-    uTime: gl.getUniformLocation(fountainStreamProgram, "uTime" )
+    uTime: gl.getUniformLocation(fountainStreamProgram, "uTime" ),
+    uStrength: gl.getUniformLocation(fountainStreamProgram, "uStrength")
 };
 const fountainUniforms = {uModelView: gl.getUniformLocation(fountainProgram, "uModelView"),
     uProjection: gl.getUniformLocation(fountainProgram, "uProjection"),
-    uTime: gl.getUniformLocation(fountainProgram, "uTime")
+    uTime: gl.getUniformLocation(fountainProgram, "uTime"),
+    uStrength: gl.getUniformLocation(fountainProgram, "uStrength")
 };
 function createFountainParticles(count = 300) {
     const particles = new Float32Array(count);
@@ -1084,14 +1126,13 @@ function createFountainParticles(count = 300) {
     gl.bindVertexArray(null);
     return {vao,count};
 }
-const fountainParticles = createFountainParticles(300);
+const fountainParticles = createFountainParticles(800);
 function bindAttribute(name, data, size) {
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
   gl.vertexAttribPointer(ATTRIBUTES[name], size, gl.FLOAT, false, 0, 0);
   gl.enableVertexAttribArray(ATTRIBUTES[name]);
 }
-
 function createMesh({ positions, normals, tangents, texCoords, indices }) {
   const vao = gl.createVertexArray();
   gl.bindVertexArray(vao);
@@ -1203,11 +1244,16 @@ const house5 = createBuilding({width:50, depth:25, wallHeight:12, wallT:0.5, flo
 const houseMeshes = new Set();
 
 const pondMesh = createMesh(createPond(128, PondRadius, PondRadius));
+const pondRocksMesh = createMesh(createPondRocks(PondRadius-0.5, PondRadius-0.5, 200));
 const mountainMesh = createMesh(createMountain(300, 30, 220));
-const sunMesh = createMesh(createSphere(100,4));
-const moonMesh = createMesh(createSphere(100,4));
-const starMesh = createStarMesh(createStars(2500, 130));
-const skyMesh = createMesh(createSphere(64, 200));
+const sunMesh = createMesh(createSphere(100,23.5));
+const moonMesh = createMesh(createSphere(100,23.5));
+const starMesh = createStarMesh(createStars(2500, 700));
+const skyMesh = createMesh(createSphere(64, 900));
+const benchMesh = createMesh(createCube());
+
+const fountainDiskMesh = createMesh(createDisk(PondRadius,128));
+const fountainCylinderMesh = createMesh(createCylinder(64));
 function loadTexture(url) {
   const texture = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -1230,7 +1276,7 @@ const waterTexture = loadAnimatedTexture("images/water.mp4");
 const mountainTexture = loadTexture("images/mountain(1).jpg");
 const sunTexture = loadAnimatedTexture("images/sun.mp4");
 const moonTexture = loadTexture("images/moon.jpg");
-
+const fountainDiskTexture = loadTexture("images/pondBottom.jpg");
 // const BUMP_MAPPING = 0, NORMAL_MAPPING = 1, EMISSIVE_MAPPING = 3;
 const BUMP_MAPPING = 0;
 const NORMAL_MAPPING = 1;
@@ -1241,12 +1287,13 @@ const sunPosition = [0, 12, -40];
 const moonPosition = [0, 0, 85];
 const DAY_DURATION = 50;
 const NIGHT_DURATION = 50;
-const HORIZONTAL_RADIUS = 85;
-const VERTICAL_RADIUS = 85;
+const HORIZONTAL_RADIUS = 500;
+const VERTICAL_RADIUS = 500;
 let isDaytime = true;
+
 const HOUSE_OFFSET = [[-100, 0, -75], [-100, 0, -20], [-100, 8, -20], [-100, 0, 40], [-100, 8, 40], 
                     [-50, 0, 100], [-50, 10, 100], [120, 0, -70],[120, 0, 0], [120, 8, 0],
-                    [120, 0, 50], [10, 0, 100],[10, 8, 100], [70, 0, 100], [75, 8, 100],];
+                    [120, 0, 50], [10, 0, 100],[10, 8, 100], [70, 0, 100], [70, 8, 100],];
 
 const buildings =[
     {house: house1, offset: HOUSE_OFFSET[0]},
@@ -1266,15 +1313,33 @@ const buildings =[
     {house: house4, offset: HOUSE_OFFSET[14]},
 ];
 
+const benchParts = {
+    wood: {
+        mesh: benchMesh,
+        texture: null,
+        mapping: 2,
+        color: [0.48, 0.28, 0.13]
+    },
+
+    metal: {
+        mesh: benchMesh,
+        texture: null,
+        mapping: 2,
+        color: [0.12, 0.13, 0.14]
+    }
+};
+
 const objects = [
   { mesh: groundMesh, texture: groundTexture, mapping: BUMP_MAPPING, offset: [0, 0, 0] },
   { mesh: circularPavementMesh, texture: pavementTexture, mapping: BUMP_MAPPING, offset: [0, 0.05, 0] },
   { mesh: grasslandMesh, texture: grassTexture, mapping: BUMP_MAPPING, offset: [0, 0.05, 0] },
+  { mesh: fountainDiskMesh,texture: fountainDiskTexture,mapping: BUMP_MAPPING,offset: [0, -0.2, 0]},
   { mesh: pondMesh,texture: groundTexture,mapping: WATER_MAPPING,offset: [0, -0.1, 0] },
   { mesh: mountainMesh, texture: mountainTexture, mapping: BUMP_MAPPING, offset: [0, terrainHeight(0, -60)-2, -170] },
+  { mesh: fountainCylinderMesh,texture: groundTexture,mapping: 2,offset: [0, 0, 0]},
+  { mesh: pondRocksMesh,texture: groundTexture,mapping: 2,offset: [0, 0, 0]},
   { mesh: sunMesh, texture: sunTexture.texture, animatedTexture: sunTexture, mapping: EMISSIVE_MAPPING, offset: sunPosition },
   { mesh: moonMesh, texture: moonTexture, mapping: EMISSIVE_MAPPING, offset: moonPosition }
-
 ];
 const glassObjects = [];
 
@@ -1368,6 +1433,7 @@ const treeParts = {
 
 const forest = createForest();
 const lamps = createLamps();
+const benches = createBenches();
 
 // Street lamp light (the bulb sits 3.45 up the lamp, see drawLamp in trees.js)
 const LAMP_BULB_HEIGHT = 3.45 * TREE_SCALE;
@@ -1417,12 +1483,10 @@ function drawParticles(system) {
   gl.uniform1f(particleUniforms.uPointSize, system.size * canvas.height / (2 * Math.tan(Math.PI / 8)));
   gl.uniform3fv(particleUniforms.uColor, system.color);
   gl.uniform1f(particleUniforms.uBrightness, 0.5 + 0.5 * getDaylight());   // darker at night
-
   // send the new positions to the GPU
   gl.bindVertexArray(system.vao);
   gl.bindBuffer(gl.ARRAY_BUFFER, system.buffer);
   gl.bufferSubData(gl.ARRAY_BUFFER, 0, system.positions);
-
   // see-through points: blend, and don't write depth so they don't block each other
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
@@ -1430,18 +1494,26 @@ function drawParticles(system) {
   gl.drawArrays(gl.POINTS, 0, system.count);
   gl.depthMask(true);
   gl.disable(gl.BLEND);
-
   gl.bindVertexArray(null);
   gl.useProgram(program);
 }
-
 const snow = createSnow(10000);   // bigger area, so more flakes
 createParticleMesh(snow);
-
 // ---------- Seasons: buttons in the top right corner (see index.html) ----------
 let snowing = false;   // summer is the default: no snow
 let snowAmount = 0;    // how much snow lies on the ground: 0 = none ... 1 = fully covered
 let leafAmount = 1;    // aspen leaves on the trees: 1 = all ... 0 = bare
+
+let iceAmount = 0;      // pond ice: 0 = open water ... 1 = frozen to the middle
+let fountainAmount = 1; // fountain: 1 = running ... 0 = off
+
+const ICE_FREEZE_SECONDS = 45;   // winter: seconds for the pond to freeze all the way in
+const ICE_MELT_SECONDS = 25;     // summer: seconds for the ice to melt
+const FOUNTAIN_FADE_SECONDS = 3; // the fountain winds down / starts up over this many seconds
+
+// The house roof keeps snow out (the house is at x = -80, z = -45, see objects;
+// 20 wide + 1 overhang each side, 40 deep + 1 overhang, roof from y = 12.3 to 12.7)
+const HOUSE_SHELTER = { x0: -80 - 11, x1: -80 + 11, z0: -45 - 21, z1: -45 + 21, roofBottom: 0.3 + 12, roofTop: 0.3 + 12 + 0.4 };
 
 const SNOW_BUILD_SECONDS = 40;   // winter: seconds for the snow to fully build up
 const SNOW_MELT_SECONDS = 20;    // summer: seconds for it to melt away
@@ -1465,7 +1537,7 @@ function resizeCanvas() {
     canvas.width = Math.round(window.innerWidth * dpr);
     canvas.height = Math.round(window.innerHeight * dpr);
     gl.viewport(0, 0, canvas.width, canvas.height);
-    projection = perspective(Math.PI / 4, canvas.width / canvas.height, 0.1, 300);
+    projection = perspective(Math.PI / 4, canvas.width / canvas.height, 0.1, 1200);
 }
 window.addEventListener("resize", resizeCanvas);
 resizeCanvas();
@@ -1547,9 +1619,11 @@ function getDaylight() {
     if (!isDaytime) {
         return 0.0;
     }
+    const elevation = sunPosition[1] / VERTICAL_RADIUS;
+
     return Math.max(
         0.0,
-        Math.min(1.0, sunPosition[1] / 20)
+        Math.min(1.0, elevation / 0.235)
     );
 }
 // update the sun and moon positions based on the time of day
@@ -1594,7 +1668,7 @@ function updateLighting() {
         // Nighttime moonlight
         lightPosition = moonPosition;
         lightColor = moonColor;
-        intensity = 0.18 * Math.min(1.0, moonPosition[1] / 20);
+        intensity = 0.18 * Math.min(1.0, (moonPosition[1] / VERTICAL_RADIUS) / 0.235);
     }
 
     // Clouds block most direct sunlight and moonlight
@@ -1647,12 +1721,15 @@ function renderShadowMap(lightSpaceMatrix) {
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.uniformMatrix4fv(shadowUniforms.uLightSpaceMatrix, false, lightSpaceMatrix);
     for (const { mesh, offset } of objects) {
+        if (mesh === fountainCylinderMesh) continue;
         if (mesh === sunMesh || mesh === moonMesh) continue;
         drawShadowPart({ mesh }, translate(...offset));
     }
     drawForest(forest, treeParts, drawShadowPart);
     drawLamps(lamps, treeParts, drawShadowPart);
     drawDuck(duck, drawShadowPart);
+    drawBenches(benches, benchParts, drawShadowPart);
+
 
     // Restore the default framebuffer
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -1666,12 +1743,13 @@ function drawSky(t) {
     gl.uniformMatrix4fv(skyUniforms.uProjection, false, projection);
     gl.uniform1f(skyUniforms.uDaylight, getDaylight());
     gl.uniform1f(skyUniforms.uTime, t);
+    gl.uniform1f(skyUniforms.uWinter, snowing ? 1.0 : 0.0);
 
     // Send the current season to the shader
     gl.uniform1f(skyUniforms.uWinter,snowing ? 1.0 : 0.0);
 
     // Increase cloud coverage during winter
-    gl.uniform1f(skyUniforms.uCloudCoverage,snowing ? 0.97 : 0.55);
+    gl.uniform1f(skyUniforms.uCloudCoverage,snowing ? 0.98 : 0.55);
 
     // Stronger wind during winter
     gl.uniform1f(skyUniforms.uCloudSpeed,snowing ? 0.08 : 0.04);
@@ -1766,8 +1844,6 @@ function drawDuckEyes()
     gl.activeTexture(gl.TEXTURE0);
     gl.useProgram(program);
 }
-
-
 function drawGlass()
 {
     gl.useProgram(glassProgram);
@@ -1953,9 +2029,10 @@ function drawSmoke() {
   gl.disable(gl.BLEND);
   gl.useProgram(program);
 }
-
 function drawFountain(t) {
+    if (fountainAmount <= 0.0) return;   // fountain is off (frozen pond)
     gl.useProgram(fountainProgram);
+    gl.uniform1f(fountainUniforms.uStrength, fountainAmount);
     gl.uniformMatrix4fv(fountainUniforms.uProjection,false, projection);
     // Fountain is positioned at the pond center
     const fountainModel = translate(0, 0, 0);
@@ -1972,7 +2049,9 @@ function drawFountain(t) {
     gl.useProgram(program);
 }
 function drawFountainStream(t) {
+    if (fountainAmount <= 0.0) return;
     gl.useProgram(fountainStreamProgram);
+    gl.uniform1f(fountainStreamUniforms.uStrength, fountainAmount);
     gl.uniformMatrix4fv(fountainStreamUniforms.uProjection,false,projection);
     const model = translate(0, -0.1, 0);
     gl.uniformMatrix4fv(fountainStreamUniforms.uModelView,false,multiply(view,multiply(rotation, model)));
@@ -1984,6 +2063,23 @@ function drawFountainStream(t) {
     gl.depthMask(true);
     gl.disable(gl.BLEND);
     gl.useProgram(program);
+}
+function scale(x, y, z) {
+    return [
+        x,0,0,0,
+        0,y,0,0,
+        0,0,z,0,
+        0,0,0,1
+    ];
+}
+const ROCK_COLOR = [0.62, 0.48, 0.32];
+function drawPondRocks() {
+    gl.uniformMatrix4fv(uModel, false, translate(0, 0, 0));
+    gl.uniformMatrix4fv(uModelView,false,multiply(view, multiply(rotation, translate(0, 0, 0))));
+    gl.uniform1i(uMapping, 2);
+    gl.uniform3fv(uColor, ROCK_COLOR);
+    gl.bindVertexArray(pondRocksMesh.vao);
+    gl.drawElements(gl.TRIANGLES,pondRocksMesh.count,gl.UNSIGNED_SHORT,0);
 }
 function updateSky() {
     const daylight = getDaylight();
@@ -2061,6 +2157,9 @@ function updateReflectionCube(t){
         gl.uniformMatrix4fv(uModelView, false, multiply(view, model));
       }
       gl.uniform1i(uMapping, mapping);
+      if (mesh === pondRocksMesh) {
+          gl.uniform3f(uColor, 0.34, 0.32, 0.29);
+      }
       gl.bindTexture(gl.TEXTURE_2D, texture);
       gl.bindVertexArray(mesh.vao);
       gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
@@ -2068,6 +2167,8 @@ function updateReflectionCube(t){
     drawForest(forest, treeParts, drawPart);
     drawLamps(lamps, treeParts, drawPart);
     drawStars(t);
+    drawBenches(benches, benchParts, drawPart);
+
   }
   ({view, rotation, cameraTurn, projection} = saved);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -2193,15 +2294,12 @@ const duckTextures = {
     wing: createDuckTexture((u, v) => duckMix([138, 118, 95], [92, 78, 62], v), 18),
     tail: createDuckTexture((u, v) => duckMix([48, 46, 52], [150, 150, 155], v), 14),
 };
-
-
 const duckMeshes = {
     sphere: createMesh(createSphere(24, 1)),
     cylinder: createMesh(createCylinder(16,1)),
     cone: createMesh(createCone(20, 1)),
     torus: createMesh(createTorus(1, 0.22, 24, 12)),
 };
-
 const duckParts = {
     body: { mesh: duckMeshes.sphere,   texture: duckTextures.body, mapping: BUMP_MAPPING, color: [1, 1, 1] },
     head: { mesh: duckMeshes.sphere,   texture: duckTextures.head, mapping: BUMP_MAPPING, color: [1, 1, 1] },
@@ -2214,19 +2312,13 @@ const duckParts = {
     foot: { mesh: duckMeshes.cone,     texture: duckTextures.head, mapping: TREE_COLOR,   color: [0.92, 0.48, 0.10] },
     eye:  { mesh: duckMeshes.sphere,   isEye: true },
 };
-
 const duck = createDuck(duckParts);
-
-
-
 // Render loop
 let lastTime = 0;
 function render(time) {
   const t = time / 1000;
   const dt = Math.min(t - lastTime, 0.1);   // seconds since the last frame (capped if the tab was hidden)
   lastTime = t;
-
-
   updateSunAndMoon(t);
   updateSky();
   keepCameraAboveGround(); 
@@ -2257,7 +2349,7 @@ function render(time) {
   updateLamps();
     // Update procedural water
     gl.uniform1f(uTime, t);
-    gl.uniform3f(uWaterColor,0.025,0.16,0.19);
+    gl.uniform3f(uWaterColor,0.16, 0.32, 0.25);
   gl.activeTexture(gl.TEXTURE0);
 //   for (const { mesh, texture, animatedTexture, mapping, offset } of objects) {
     // Only show the sun during daytime
@@ -2276,7 +2368,23 @@ function render(time) {
   gl.uniform1f(uSnow, snowAmount);
   gl.uniform1f(uLeaves, leafAmount);
 
+  // POND: in winter the fountain winds down first, and the pond slowly freezes from the shore in.
+  // In summer the ice melts, and the fountain starts again once the water is open.
+  if (snowing) {
+    fountainAmount -= dt / FOUNTAIN_FADE_SECONDS;
+    iceAmount += dt / ICE_FREEZE_SECONDS;
+  } else {
+    iceAmount -= dt / ICE_MELT_SECONDS;
+    if (iceAmount <= 0) fountainAmount += dt / FOUNTAIN_FADE_SECONDS;
+  }
+  iceAmount = Math.min(1, Math.max(0, iceAmount));
+  fountainAmount = Math.min(1, Math.max(0, fountainAmount));
+  gl.uniform1f(uIce, iceAmount);
+  gl.uniform1f(uFountain, fountainAmount);
 
+  // no snow settles under the house roof
+  gl.uniform4f(uShelter, HOUSE_SHELTER.x0, HOUSE_SHELTER.z0, HOUSE_SHELTER.x1, HOUSE_SHELTER.z1);
+  gl.uniform1f(uShelterY, HOUSE_SHELTER.roofBottom);
   gl.activeTexture(gl.TEXTURE0);
   for (const { mesh, texture, animatedTexture, mapping, offset } of objects) {
 
@@ -2288,23 +2396,57 @@ function render(time) {
     if (mesh === moonMesh && isDaytime) continue;
     if (animatedTexture) updateAnimatedTexture(animatedTexture);
     // world-space model matrix for shadow calculation
-    gl.uniformMatrix4fv(uModel, false, translate(...offset));
+    const cylinderTransform = mesh === fountainCylinderMesh
+        ? multiply(translate(...offset), scale(0.15, 0.23, 0.15))
+        : translate(...offset);
+
+    gl.uniformMatrix4fv(uModel, false, cylinderTransform);
     // sun and moon is independent of the camera, so they don't rotate with it. The rest of the scene does rotate with the camera.
     if (mesh === sunMesh || mesh === moonMesh) {
       const model = multiply(cameraTurn, translate(...offset));
       gl.uniformMatrix4fv(uModelView, false, model);
     } else {
-      const model = multiply(rotation, translate(...offset));
-      gl.uniformMatrix4fv(uModelView, false, multiply(view, model));
+        let model;
+        if (mesh === fountainCylinderMesh) {
+            model = multiply(rotation,
+                multiply(translate(...offset), scale(0.15, 0.23, 0.15)));
+        } else {
+            model = multiply(rotation, translate(...offset));
+        }
+        gl.uniformMatrix4fv(uModelView, false, multiply(view, model));
     }
     gl.uniform1i(uMapping, mapping);
+    if (mesh === fountainDiskMesh || mesh === fountainCylinderMesh) {
+        gl.uniform1f(uShadowStrength, 0.0);
+    } else {
+        gl.uniform1f(uShadowStrength, snowing ? 0.0 : 1.0);
+    }
+    if (mesh === pondRocksMesh) {
+        gl.uniform3f(uColor, 0.34, 0.32, 0.29);
+    }
+    if (mesh === fountainCylinderMesh) {
+        gl.uniform3f(uColor, 0.35, 0.38, 0.34);
+    }
+    if (mesh === pondMesh) {
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        gl.depthMask(false);
+    }
+
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.bindVertexArray(mesh.vao);
     gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
+
+    if (mesh === pondMesh) {
+        gl.depthMask(true);
+        gl.disable(gl.BLEND);
+    }
   }
   // trees and street lights (trees.js)
+  drawPondRocks();
   drawForest(forest, treeParts, drawPart);
   drawLamps(lamps, treeParts, drawPart);
+  drawBenches(benches, benchParts, drawPart);
   drawDuck(duck, drawDuckPart);
   drawDuckEyes();
   drawStars(t);
@@ -2314,13 +2456,11 @@ function render(time) {
   drawFountain(t);
   if(reflectionFrame++ % REFLECTION_UPDATE_EVERY === 0) updateReflectionCube(t);
   drawGlass();
-
   // particle systems (particles.js)
   if (snowing) {
-    updateSnow(snow, dt, t);
+    updateSnow(snow, dt, t, HOUSE_SHELTER);
     drawParticles(snow);
   }
-  
   requestAnimationFrame(render);
 }
 requestAnimationFrame(render);

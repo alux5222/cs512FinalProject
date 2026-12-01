@@ -68,7 +68,6 @@ function createPlane(size) {
     positions: vertices, normals, tangents, texCoords, indices
   };
 }  
-
 function createCylinder(segments = 64, uRepeat = 3) {
   const positions = [], normals = [], tangents = [], texCoords = [], indices = [];
 
@@ -118,7 +117,6 @@ function createCylinder(segments = 64, uRepeat = 3) {
     indices: new Uint16Array(indices)
   };
 }
-
 function createSphere(segment, radius) {
   const position = [];
   const normals = [];
@@ -391,33 +389,24 @@ function createTorus(R, r, segMajor, segMinor) {
     indices: new Uint16Array(indices)
   };
 }
-function createDisk(segments = 64) {
+function createDisk(radius = 15, segments = 64) {
     const positions = [0, 0, 0];
     const normals = [0, 1, 0];
     const tangents = [1, 0, 0];
     const texCoords = [0.5, 0.5];
     const indices = [];
-
     for (let i = 0; i <= segments; i++) {
         const angle = (i / segments) * Math.PI * 2;
-
         const x = Math.cos(angle);
         const z = Math.sin(angle);
-
-        positions.push(x, 0, z);
+        positions.push(x * radius, 0, z * radius);
         normals.push(0, 1, 0);
         tangents.push(1, 0, 0);
-
-        texCoords.push(
-            (x + 1) / 2,
-            (1 - z) / 2
-        );
+        texCoords.push((x + 1) / 2, (1 - z) / 2);
     }
-
     for (let i = 1; i <= segments; i++) {
         indices.push(0, i + 1, i);
     }
-
     return {
         positions: new Float32Array(positions),
         normals: new Float32Array(normals),
@@ -426,27 +415,109 @@ function createDisk(segments = 64) {
         indices: new Uint16Array(indices)
     };
 }
-
-
-function createPond(segments = 128, width = 6, depth = 4) {
-
+function createPondRocks(width = 6, depth = 4, rockCount = 100) {
     const positions = [];
     const normals = [];
     const tangents = [];
     const texCoords = [];
     const indices = [];
+    const rockSegments = 8;
+    const rockRings = 4;
+    const random = (min, max) => min + Math.random() * (max - min);
+    for (let rock = 0; rock < rockCount; rock++) {
+        // Circular distribution around the entire pond
+        const angle = (rock / rockCount) * Math.PI * 2 + random(-0.025, 0.025);
+        // Elliptical pond boundary plus outward offset
+        const offset = random(0.25, 0.55);
+        const centerX = (width + offset) * Math.cos(angle);
+        const centerZ = (depth + offset) * Math.sin(angle); 
+        const rx = random(0.45, 0.80);
+        const ry = random(0.25, 0.50);
+        const rz = random(0.45, 0.80);
+        const rotation = random(0, Math.PI * 2);
+        const baseIndex = positions.length / 3;
+        const vertices = [];
+        // Generate rock vertices
+        for (let ring = 0; ring <= rockRings; ring++) {
+            const phi = (ring / rockRings) * Math.PI;
+            for (let i = 0; i <= rockSegments; i++) {
+                const theta = (i / rockSegments) * Math.PI * 2;
+                const irregularity = 1.0 + 0.13 * Math.sin(theta * 3.0 + rock) +
+                    0.08 * Math.cos(theta * 5.0 + rock * 0.7) + random(-0.035, 0.035);
+                let x = Math.sin(phi) * Math.cos(theta) * rx * irregularity;
+                let y = Math.cos(phi) * ry;
+                let z = Math.sin(phi) * Math.sin(theta) * rz * irregularity;
+               // Flatten the rock slightly
+                y *= 0.85;
+                // Rotate around vertical axis
+                const px = centerX + x * Math.cos(rotation) - z * Math.sin(rotation);
+                const py = y + ry * 0.12;
+                const pz = centerZ + x * Math.sin(rotation) + z * Math.cos(rotation);
+                vertices.push([px, py, pz]);
+                positions.push(px, py, pz);
+                texCoords.push(i / rockSegments, ring / rockRings);
+            }
+        }
+        // Generate triangle indices
+        for (let ring = 0; ring < rockRings; ring++) {
+            for (let i = 0; i < rockSegments; i++) {
+                const a = baseIndex + ring * (rockSegments + 1) + i;
+                const b = a + 1;
+                const c = a + rockSegments + 1;
+                const d = c + 1;
+                indices.push(a, c, b, b, c, d);
+            }
+        }
+        // Calculate vertex normals
+        for (let ring = 0; ring <= rockRings; ring++) {
+            for (let i = 0; i <= rockSegments; i++) {
+                const left = vertices[ring * (rockSegments + 1) + Math.max(0, i - 1)];
+                const right = vertices[ring * (rockSegments + 1) + Math.min(rockSegments, i + 1)];
+                const upper = vertices[Math.max(0, ring - 1) * (rockSegments + 1) + i];
+                const lower = vertices[Math.min(rockRings, ring + 1) * (rockSegments + 1) + i];
+                const dx = [
+                    right[0] - left[0],
+                    right[1] - left[1],
+                    right[2] - left[2]
+                ];
 
+                const dz = [
+                    lower[0] - upper[0],
+                    lower[1] - upper[1],
+                    lower[2] - upper[2]
+                ];
+
+                let nx = dz[1] * dx[2] - dz[2] * dx[1];
+                let ny = dz[2] * dx[0] - dz[0] * dx[2];
+                let nz = dz[0] * dx[1] - dz[1] * dx[0];
+                const length = Math.hypot(nx, ny, nz) || 1;
+
+                normals.push(nx / length,ny / length,nz / length);
+                const tangentLength = Math.hypot(...dx) || 1;
+                tangents.push(dx[0] / tangentLength,dx[1] / tangentLength,dx[2] / tangentLength);
+            }
+        }
+    }
+    return {
+        positions: new Float32Array(positions),
+        normals: new Float32Array(normals),
+        tangents: new Float32Array(tangents),
+        texCoords: new Float32Array(texCoords),
+        indices: new Uint16Array(indices)
+    };
+}
+function createPond(segments = 128, width = 6, depth = 4) {
+    const positions = [];
+    const normals = [];
+    const tangents = [];
+    const texCoords = [];
+    const indices = [];
     const rings = 12;
-
     // Generate concentric rings from the center to shoreline
     for (let ring = 0; ring <= rings; ring++) {
-
         const r = ring / rings;
-
         for (let i = 0; i <= segments; i++) {
-
             const angle = (i / segments) * Math.PI * 2;
-
             // Smooth, irregular shoreline
             // const irregularity =
             //     1.0 +
@@ -459,33 +530,20 @@ function createPond(segments = 128, width = 6, depth = 4) {
 
             // const x = width * radius * Math.cos(angle);
             // const z = depth * radius * Math.sin(angle);
-const radius = r;
-
-const x = width * radius * Math.cos(angle);
-const z = depth * radius * Math.sin(angle);
+            const radius = r;
+            const x = width * radius * Math.cos(angle);
+            const z = depth * radius * Math.sin(angle);
             // Very subtle water surface movement
-            const y =
-                0.025 * Math.sin(x * 1.2) *
-                Math.cos(z * 1.4);
-
+            const y = 0.025 * Math.sin(x * 1.2) * Math.cos(z * 1.4);
             positions.push(x, y, z);
-
             // Approximate upward-facing surface normal
             normals.push(0, 1, 0);
-
             tangents.push(1, 0, 0);
-
             // Texture coordinates
-            texCoords.push(
-                0.5 + x / (width * 2),
-                0.5 - z / (depth * 2)
-            );
-
+            texCoords.push(0.5 + x / (width * 2),0.5 - z / (depth * 2));
             if (ring > 0 && i > 0) {
-
                 const current = ring * (segments + 1) + i;
                 const previous = current - (segments + 1);
-
                 indices.push(
                     previous - 1,
                     current - 1,
@@ -498,7 +556,6 @@ const z = depth * radius * Math.sin(angle);
             }
         }
     }
-
     return {
         positions: new Float32Array(positions),
         normals: new Float32Array(normals),
@@ -530,27 +587,19 @@ function createMountain(width = 50, depth = 12, segments = 100) {
         // Several mountain peaks along the ridge
         // Taller peaks spread across the wider mountain range
         // Smaller, more natural distant mountain peaks
-       const peak1 = 10.0 * Math.exp(-Math.pow((x + 110) / 32, 2));
-const peak2 = 12.0 * Math.exp(-Math.pow((x + 65) / 30, 2));
-const peak3 = 9.0  * Math.exp(-Math.pow((x + 15) / 38, 2));
-const peak4 = 13.0 * Math.exp(-Math.pow((x - 40) / 34, 2));
-const peak5 = 9.0  * Math.exp(-Math.pow((x - 85) / 38, 2));
-const peak6 = 14.0 * Math.exp(-Math.pow((x - 120) / 30, 2));
-
-const ridge = peak1 + peak2 + peak3 + peak4 + peak5 + peak6;
-
+      const peak1 = 10.0 * Math.exp(-Math.pow((x + 110) / 32, 2));
+      const peak2 = 12.0 * Math.exp(-Math.pow((x + 65) / 30, 2));
+      const peak3 = 9.0  * Math.exp(-Math.pow((x + 15) / 38, 2));
+      const peak4 = 13.0 * Math.exp(-Math.pow((x - 40) / 34, 2));
+      const peak5 = 9.0  * Math.exp(-Math.pow((x - 85) / 38, 2));
+      const peak6 = 14.0 * Math.exp(-Math.pow((x - 120) / 30, 2));
+      const ridge = peak1 + peak2 + peak3 + peak4 + peak5 + peak6;
         // Fade mountain height towards the front and back
         const depthFactor = Math.sin(Math.PI * z / depth);
-
         // Add subtle rocky variation
         const rockyDetail = noise(x, z) * 3;
-
-        return Math.max(
-            0,
-            ridge * depthFactor + rockyDetail * depthFactor
-        );
+        return Math.max(0,ridge * depthFactor + rockyDetail * depthFactor);
     }
-
     // Generate vertices
     for (let i = 0; i <= segments; i++) {
         for (let j = 0; j <= segments; j++) {

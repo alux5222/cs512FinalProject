@@ -8,7 +8,7 @@
 // No WebGL here: main.js copies `positions` into a buffer and draws it with gl.POINTS.
 
 // ---------------------------------------------------------------- snow
-const SNOW_AREA = 90;     // flakes fall over x and z from -60 to 60
+const SNOW_AREA = 95;     // flakes fall over x and z from -95 to 95 (covers the house)
 const SNOW_TOP = 40;      // and start up to this high
 
 function createSnow(count) {
@@ -31,14 +31,17 @@ function resetFlake(snow, i, anyHeight) {
   snow.speeds[i] = 0.7 + Math.random() * 0.6;
 }
 
-// move every flake forward by dt seconds
-function updateSnow(snow, dt, time) {
+// move every flake forward by dt seconds.
+// roof = {x0, x1, z0, z1, roofTop}: a flake that falls onto it lands on the roof (it never gets inside)
+function updateSnow(snow, dt, time, roof) {
   const p = snow.positions;
   for (let i = 0; i < snow.count; i++) {
     p[i * 3 + 1] -= 2.5 * snow.speeds[i] * dt;              // fall slowly (snow is light)
     p[i * 3] += Math.sin(time * 1.5 + i) * 0.4 * dt;        // drift side to side
     p[i * 3 + 2] += Math.cos(time * 1.2 + i) * 0.4 * dt;
 
-    if (p[i * 3 + 1] < 0) resetFlake(snow, i, false);      // hit the ground: back to the top
+    const x = p[i * 3], y = p[i * 3 + 1], z = p[i * 3 + 2];
+    const onRoof = roof && x > roof.x0 && x < roof.x1 && z > roof.z0 && z < roof.z1 && y < roof.roofTop;
+    if (y < 0 || onRoof) resetFlake(snow, i, false);      // hit the ground or the roof: back to the top
   }
 }
