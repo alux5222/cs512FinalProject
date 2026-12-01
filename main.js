@@ -1442,6 +1442,50 @@ function setSeason(season) {
 document.getElementById("summerBtn").addEventListener("click", () => setSeason("summer"));
 document.getElementById("winterBtn").addEventListener("click", () => setSeason("winter"));
 
+// ---------- Time of day slider (top left, see index.html) ----------
+// The day/night cycle is DAY_DURATION + NIGHT_DURATION seconds long:
+//   cycleTime 0 = sunrise (6:00), DAY_DURATION / 2 = noon, DAY_DURATION = sunset (18:00),
+//   then the night runs from 18:00 to 6:00.
+// The slider shows that time in hours (0..24). Moving it jumps the sun and moon to that time.
+const CYCLE = DAY_DURATION + NIGHT_DURATION;
+
+function cycleToHours(c) {
+  c = c % CYCLE;
+  if (c < DAY_DURATION) return 6 + 12 * c / DAY_DURATION;
+  return (18 + 12 * (c - DAY_DURATION) / NIGHT_DURATION) % 24;
+}
+function hoursToCycle(hours) {
+  const sinceSunrise = ((hours - 6) % 24 + 24) % 24;        // 0..24 hours after 6:00
+  if (sinceSunrise < 12) return sinceSunrise / 12 * DAY_DURATION;
+  return DAY_DURATION + (sinceSunrise - 12) / 12 * NIGHT_DURATION;
+}
+
+let cycleTime = hoursToCycle(9);   // start at 9:00 in the morning
+let timePlaying = true;            // the day moves on by itself
+let draggingTime = false;          // the user is holding the slider
+
+const timeSlider = document.getElementById("timeSlider");
+const timeLabel = document.getElementById("timeLabel");
+const playBtn = document.getElementById("playBtn");
+
+timeSlider.addEventListener("input", () => { cycleTime = hoursToCycle(parseFloat(timeSlider.value)); });
+timeSlider.addEventListener("pointerdown", () => { draggingTime = true; });
+window.addEventListener("pointerup", () => { draggingTime = false; });
+playBtn.addEventListener("click", () => {
+  timePlaying = !timePlaying;
+  playBtn.textContent = timePlaying ? "⏸" : "▶";
+});
+
+// show the current time on the slider and as hh:mm
+let lastTimeText = "";
+function updateTimeUI() {
+  const hours = cycleToHours(cycleTime);
+  if (!draggingTime) timeSlider.value = hours;
+  const hh = Math.floor(hours), mm = Math.floor((hours - hh) * 60);
+  const text = String(hh).padStart(2, "0") + ":" + String(mm).padStart(2, "0");
+  if (text !== lastTimeText) { timeLabel.textContent = text; lastTimeText = text; }
+}
+
 gl.enable(gl.DEPTH_TEST);
 gl.clearColor(0.53, 0.81, 0.92, 1.0);
 let projection;
@@ -1457,11 +1501,13 @@ resizeCanvas();
 // Interactive controls
 let dragRotX = 0.3, dragRotY = 0;
 let camX = 0, camY = -2, camZ = -40;
+// The camera orbits around this world point (the middle of the pond, unless you double-clicked something)
+let focus = [0, 0, 0];
 // Camera limits: never look from below the ground
 const MIN_TILT = 0.12;     // a little above level with the ground (radians)
 const MAX_TILT = 1.4;      // looking almost straight down
 const MIN_HEIGHT = 2;      // the camera stays at least this high above the ground
-const MIN_ZOOM = -42, MAX_ZOOM = -5;   // -42: when you spin around, the camera stays in front of the mountains (they start 38 behind the middle)
+const MIN_ZOOM = -42, MAX_ZOOM = -3;   // -42: when you spin around, the camera stays in front of the mountains (they start 38 behind the middle)
 const MAX_LOOK_UP = 1.2;   // how far past level the camera can look up (about 70 degrees)
 function keepCameraAboveGround() {
   // up/down drag: only between level and looking down
@@ -1474,9 +1520,10 @@ function keepCameraAboveGround() {
   if (camZ > MAX_ZOOM) camZ = MAX_ZOOM;
 
   // height of the camera above the ground (y = 0): undo the tilt and the move
-  const height = -camY * Math.cos(tilt) - camZ * Math.sin(tilt);
+  // (plus the height of the point the camera orbits around)
+  const height = focus[1] - camY * Math.cos(tilt) - camZ * Math.sin(tilt);
   if (height < MIN_HEIGHT) {
-    camY = -(MIN_HEIGHT + camZ * Math.sin(tilt)) / Math.cos(tilt);   // lift it back up
+    camY = -(MIN_HEIGHT - focus[1] + camZ * Math.sin(tilt)) / Math.cos(tilt);   // lift it back up
   }
 }
 
@@ -1492,6 +1539,7 @@ window.addEventListener("mousemove", e => {
 });
 
 document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;   // keys on the time slider move the slider, not the camera
   const step = 0.2;
   switch (e.key) {
     case "ArrowUp": camY -= step; break;
@@ -1500,11 +1548,100 @@ document.addEventListener("keydown", e => {
     case "ArrowRight": camX -= step; break;
     case "w": camZ += step; break;
     case "s": camZ -= step; break;
+    case "Escape": flyHome(); break;   // fly back out (see "Double-click to fly in")
     default: return;
   }
   keepCameraAboveGround();
   e.preventDefault();
 });
+
+// ---------- Double-click to fly in ----------
+// Double-click something: the camera flies to it and orbits around it. Double-click again (or Escape): fly back.
+// Finding what was clicked is RAY CASTING: we shoot a ray from the camera through the clicked pixel and
+// test it against a sphere around each object (ray-sphere intersection), plus the ground plane.
+const HOME_VIEW = { focus: [0, 0, 0], camX: 0, camY: -2, camZ: -40 };
+let flight = null;        // where the camera is flying to (null = not flying)
+let zoomedIn = false;
+
+function flyHome() { flight = HOME_VIEW; zoomedIn = false; }
+
+// Things you can double-click: a sphere around each one (center, radius) and how far away to look at it from
+function getClickTargets() {
+  const targets = [];
+  for (const t of forest) {
+    if (t.type === "aspen") targets.push({ center: [t.x, 4.5 * t.size, t.z], radius: 3 * t.size, distance: 14 * t.size });
+    else targets.push({ center: [t.x, 3 * t.size, t.z], radius: 2.5 * t.size, distance: 12 * t.size });
+  }
+  for (const l of lamps) targets.push({ center: [l.x, 2.3 * TREE_SCALE, l.z], radius: 2.3, distance: 9 });
+  targets.push({ center: duck.position, radius: 1.2, distance: 4 });
+  targets.push({ center: [HOUSE_OFFSET[0], 5, HOUSE_OFFSET[2]], radius: 12, distance: 32 });   // the team's house
+  targets.push({ center: [0, 2.5, 0], radius: 4, distance: 14 });                              // the fountain
+  return targets;
+}
+
+// The ray from the camera through pixel (px, py), in world space
+function rayThroughPixel(px, py) {
+  const rect = canvas.getBoundingClientRect();
+  const ndcX = (px - rect.left) / rect.width * 2 - 1;
+  const ndcY = 1 - (py - rect.top) / rect.height * 2;
+  const f = Math.tan(Math.PI / 8);                         // the projection uses a 45 degree field of view
+  const aspect = rect.width / rect.height;
+  const d = [ndcX * f * aspect, ndcY * f, -1];             // direction in camera space
+
+  // camera space -> world: undo the camera matrix M = view * rotation (a rotation R plus a move t)
+  // inverse: world = R^T * (camera point - t), so the camera (0,0,0) is at -R^T t
+  const M = multiply(view, rotation);
+  const RT = v => [M[0] * v[0] + M[1] * v[1] + M[2] * v[2],
+                   M[4] * v[0] + M[5] * v[1] + M[6] * v[2],
+                   M[8] * v[0] + M[9] * v[1] + M[10] * v[2]];
+  const origin = RT([-M[12], -M[13], -M[14]]);
+  const dir = RT(d);
+  const len = Math.hypot(...dir);
+  return { origin, dir: dir.map(v => v / len) };
+}
+
+// Ray-sphere intersection: distance along the ray to the sphere, or -1 if it misses
+function hitSphere(ray, center, radius) {
+  const oc = [ray.origin[0] - center[0], ray.origin[1] - center[1], ray.origin[2] - center[2]];
+  const b = oc[0] * ray.dir[0] + oc[1] * ray.dir[1] + oc[2] * ray.dir[2];
+  const c = oc[0] * oc[0] + oc[1] * oc[1] + oc[2] * oc[2] - radius * radius;
+  const disc = b * b - c;
+  if (disc < 0) return -1;
+  const t = -b - Math.sqrt(disc);
+  return t > 0 ? t : -1;
+}
+
+canvas.addEventListener("dblclick", e => {
+  if (zoomedIn) { flyHome(); return; }       // double-click again: fly back out
+
+  const ray = rayThroughPixel(e.clientX, e.clientY);
+  let best = null, bestT = Infinity;
+  for (const target of getClickTargets()) {
+    const t = hitSphere(ray, target.center, target.radius);
+    if (t > 0 && t < bestT) { bestT = t; best = target; }
+  }
+  // nothing hit: use the spot on the ground (y = 0) under the mouse, if the ray goes down
+  if (!best && ray.dir[1] < 0) {
+    const t = -ray.origin[1] / ray.dir[1];
+    if (t < 200) best = { center: [ray.origin[0] + ray.dir[0] * t, 0, ray.origin[2] + ray.dir[2] * t], distance: 15 };
+  }
+  if (!best) return;
+
+  flight = { focus: best.center, camX: 0, camY: 0, camZ: -best.distance };
+  zoomedIn = true;
+});
+
+// Every frame: move a little of the way toward the target, so the camera glides there
+function updateFlight(dt) {
+  if (!flight) return;
+  const k = Math.min(1, dt * 3);
+  for (let i = 0; i < 3; i++) focus[i] += (flight.focus[i] - focus[i]) * k;
+  camX += (flight.camX - camX) * k;
+  camY += (flight.camY - camY) * k;
+  camZ += (flight.camZ - camZ) * k;
+  const done = Math.abs(flight.camZ - camZ) < 0.01 && Math.hypot(flight.focus[0] - focus[0], flight.focus[2] - focus[2]) < 0.01;
+  if (done) flight = null;
+}
 
 // The camera matrices, updated at the start of every frame in render()
 let view = translate(camX, camY, camZ);
@@ -2232,8 +2369,12 @@ function render(time) {
   const t = time / 1000;
   const dt = Math.min(t - lastTime, 0.1);   // seconds since the last frame (capped if the tab was hidden)
   lastTime = t;
-  updateSunAndMoon(t);
+  // time of day: moves forward by itself, unless paused or the slider is being dragged
+  if (timePlaying && !draggingTime) cycleTime = (cycleTime + dt) % CYCLE;
+  updateSunAndMoon(cycleTime);
+  updateTimeUI();
   updateSky();
+  updateFlight(dt);
   keepCameraAboveGround(); 
   // generate the shadow map from the light's perspective
   const lightSpaceMatrix = getLightSpaceMatrix();
@@ -2253,7 +2394,10 @@ function render(time) {
   const tilt = Math.max(dragRotX, MIN_TILT);
   const lookUp = Math.min(dragRotX - MIN_TILT, 0);       // 0, or negative when looking up
   rotation = multiply(rotateX(tilt), rotateY(dragRotY));   // spin around the vertical axis, then tilt down
-  view = multiply(rotateX(lookUp), translate(camX, camY, camZ));
+  // orbit around `focus` instead of the middle: move the scene so the focus point is where the middle was
+  // (view * rotation * translate(-focus) = view with an extra move of -(rotation * focus))
+  const f = transformPoint(rotation, focus);
+  view = multiply(rotateX(lookUp), translate(camX - f[0], camY - f[1], camZ - f[2]));
   cameraTurn = multiply(rotateX(lookUp), rotation);
   drawSky(t);
   gl.uniformMatrix4fv(uProjection, false, projection);
