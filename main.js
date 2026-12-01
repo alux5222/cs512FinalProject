@@ -316,7 +316,7 @@ void main() {
                       + lampLightAt(N, 0.8 * iceColor) * uLampStrength;
           finalWater = mix(finalWater, iceLit, frozen);
         }
-        fragColor = vec4(finalWater, 1.0);
+        fragColor = vec4(finalWater, 0.53);
         return;
     }
     // vec3 Ka = 0.2 * baseColor;
@@ -417,7 +417,6 @@ void main() {
 `;
 // STAR Vertex Shader
 const STAR_VERTEX_SHADER = `#version 300 es
-
 in vec3 aPosition;
 in float aSize;
 in float aPhase;
@@ -1239,14 +1238,12 @@ const glassMesh = createMesh(createWindowGlass(house.windows, 0.1, 0.02));
 const pondMesh = createMesh(createPond(128, PondRadius, PondRadius));
 const pondRocksMesh = createMesh(createPondRocks(PondRadius-0.5, PondRadius-0.5, 200));
 const mountainMesh = createMesh(createMountain(300, 30, 220));
-const sunMesh = createMesh(createSphere(100,23.5));
-const moonMesh = createMesh(createSphere(100,23.5));
-const starMesh = createStarMesh(createStars(2500, 700));
-const skyMesh = createMesh(createSphere(64, 900));
-const benchMesh = createMesh(createCube());
-
-
-
+const sunMesh = createMesh(createSphere(100,4));
+const moonMesh = createMesh(createSphere(100,4));
+const starMesh = createStarMesh(createStars(2500, 130));
+const skyMesh = createMesh(createSphere(64, 200));
+const fountainDiskMesh = createMesh(createDisk(PondRadius,128));
+const fountainCylinderMesh = createMesh(createCylinder(64));
 function loadTexture(url) {
   const texture = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -1272,6 +1269,7 @@ const moonTexture = loadTexture("images/moon.jpg");
 const wallTexture = loadTexture("images/wall.webp");
 const roofTexture = loadTexture("images/roof.avif");
 const floorTexture = loadTexture("images/roof.avif");
+const fountainDiskTexture = loadTexture("images/pondBottom.jpg");
 // const BUMP_MAPPING = 0, NORMAL_MAPPING = 1, EMISSIVE_MAPPING = 3;
 const BUMP_MAPPING = 0;
 const NORMAL_MAPPING = 1;
@@ -1307,6 +1305,7 @@ const objects = [
   { mesh: groundMesh, texture: groundTexture, mapping: BUMP_MAPPING, offset: [0, 0, 0] },
   { mesh: circularPavementMesh, texture: pavementTexture, mapping: BUMP_MAPPING, offset: [0, 0.05, 0] },
   { mesh: grasslandMesh, texture: grassTexture, mapping: BUMP_MAPPING, offset: [0, 0.05, 0] },
+  { mesh: fountainDiskMesh,texture: fountainDiskTexture,mapping: BUMP_MAPPING,offset: [0, -0.2, 0]},
   { mesh: wallMesh, texture: wallTexture, mapping: BUMP_MAPPING, offset: HOUSE_OFFSET },
   { mesh: floorMesh, texture: floorTexture, mapping: BUMP_MAPPING, offset: HOUSE_OFFSET },
   { mesh: roofMesh, texture: roofTexture, mapping: BUMP_MAPPING, offset: HOUSE_OFFSET },
@@ -1314,6 +1313,7 @@ const objects = [
   { mesh: chimneyMesh, texture: wallTexture, mapping: BUMP_MAPPING, offset: HOUSE_OFFSET },
   { mesh: flueMesh, texture: flueTexture, mapping: BUMP_MAPPING, offset: HOUSE_OFFSET },
   { mesh: mountainMesh, texture: mountainTexture, mapping: BUMP_MAPPING, offset: [0, terrainHeight(0, -60)-2, -170] },
+  { mesh: fountainCylinderMesh,texture: groundTexture,mapping: 2,offset: [0, 0, 0]},
   { mesh: pondRocksMesh,texture: groundTexture,mapping: 2,offset: [0, 0, 0]},
   { mesh: sunMesh, texture: sunTexture.texture, animatedTexture: sunTexture, mapping: EMISSIVE_MAPPING, offset: sunPosition },
   { mesh: moonMesh, texture: moonTexture, mapping: EMISSIVE_MAPPING, offset: moonPosition }
@@ -1394,12 +1394,10 @@ function drawParticles(system) {
   gl.uniform1f(particleUniforms.uPointSize, system.size * canvas.height / (2 * Math.tan(Math.PI / 8)));
   gl.uniform3fv(particleUniforms.uColor, system.color);
   gl.uniform1f(particleUniforms.uBrightness, 0.5 + 0.5 * getDaylight());   // darker at night
-
   // send the new positions to the GPU
   gl.bindVertexArray(system.vao);
   gl.bindBuffer(gl.ARRAY_BUFFER, system.buffer);
   gl.bufferSubData(gl.ARRAY_BUFFER, 0, system.positions);
-
   // see-through points: blend, and don't write depth so they don't block each other
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
@@ -1407,14 +1405,11 @@ function drawParticles(system) {
   gl.drawArrays(gl.POINTS, 0, system.count);
   gl.depthMask(true);
   gl.disable(gl.BLEND);
-
   gl.bindVertexArray(null);
   gl.useProgram(program);
 }
-
 const snow = createSnow(10000);   // bigger area, so more flakes
 createParticleMesh(snow);
-
 // ---------- Seasons: buttons in the top right corner (see index.html) ----------
 let snowing = false;   // summer is the default: no snow
 let snowAmount = 0;    // how much snow lies on the ground: 0 = none ... 1 = fully covered
@@ -1637,6 +1632,7 @@ function renderShadowMap(lightSpaceMatrix) {
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.uniformMatrix4fv(shadowUniforms.uLightSpaceMatrix, false, lightSpaceMatrix);
     for (const { mesh, offset } of objects) {
+        if (mesh === fountainCylinderMesh) continue;
         if (mesh === sunMesh || mesh === moonMesh) continue;
         drawShadowPart({ mesh }, translate(...offset));
     }
@@ -1979,6 +1975,14 @@ function drawFountainStream(t) {
     gl.disable(gl.BLEND);
     gl.useProgram(program);
 }
+function scale(x, y, z) {
+    return [
+        x,0,0,0,
+        0,y,0,0,
+        0,0,z,0,
+        0,0,0,1
+    ];
+}
 const ROCK_COLOR = [0.62, 0.48, 0.32];
 function drawPondRocks() {
     gl.uniformMatrix4fv(uModel, false, translate(0, 0, 0));
@@ -2256,7 +2260,7 @@ function render(time) {
   updateLamps();
     // Update procedural water
     gl.uniform1f(uTime, t);
-    gl.uniform3f(uWaterColor,0.025,0.16,0.19);
+    gl.uniform3f(uWaterColor,0.16, 0.32, 0.25);
   gl.activeTexture(gl.TEXTURE0);
 //   for (const { mesh, texture, animatedTexture, mapping, offset } of objects) {
     // Only show the sun during daytime
@@ -2303,22 +2307,51 @@ function render(time) {
     if (mesh === moonMesh && isDaytime) continue;
     if (animatedTexture) updateAnimatedTexture(animatedTexture);
     // world-space model matrix for shadow calculation
-    gl.uniformMatrix4fv(uModel, false, translate(...offset));
+    const cylinderTransform = mesh === fountainCylinderMesh
+        ? multiply(translate(...offset), scale(0.15, 0.23, 0.15))
+        : translate(...offset);
+
+    gl.uniformMatrix4fv(uModel, false, cylinderTransform);
     // sun and moon is independent of the camera, so they don't rotate with it. The rest of the scene does rotate with the camera.
     if (mesh === sunMesh || mesh === moonMesh) {
       const model = multiply(cameraTurn, translate(...offset));
       gl.uniformMatrix4fv(uModelView, false, model);
     } else {
-      const model = multiply(rotation, translate(...offset));
-      gl.uniformMatrix4fv(uModelView, false, multiply(view, model));
+        let model;
+        if (mesh === fountainCylinderMesh) {
+            model = multiply(rotation,
+                multiply(translate(...offset), scale(0.15, 0.23, 0.15)));
+        } else {
+            model = multiply(rotation, translate(...offset));
+        }
+        gl.uniformMatrix4fv(uModelView, false, multiply(view, model));
     }
     gl.uniform1i(uMapping, mapping);
+    if (mesh === fountainDiskMesh || mesh === fountainCylinderMesh) {
+        gl.uniform1f(uShadowStrength, 0.0);
+    } else {
+        gl.uniform1f(uShadowStrength, 1.0);
+    }
     if (mesh === pondRocksMesh) {
         gl.uniform3f(uColor, 0.34, 0.32, 0.29);
     }
+    if (mesh === fountainCylinderMesh) {
+        gl.uniform3f(uColor, 0.35, 0.38, 0.34);
+    }
+    if (mesh === pondMesh) {
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        gl.depthMask(false);
+    }
+
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.bindVertexArray(mesh.vao);
     gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
+
+    if (mesh === pondMesh) {
+        gl.depthMask(true);
+        gl.disable(gl.BLEND);
+    }
   }
   // trees and street lights (trees.js)
   drawPondRocks();
