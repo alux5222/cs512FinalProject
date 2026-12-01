@@ -81,12 +81,29 @@ out vec4 fragColor;
 const float bumpScale = 3.0;
 
 // ---- snow helpers ----
-// hash: a random number 0..1 for every grid cell; vnoise: smooth random values in between
-float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float hash(vec2 p) {
+    return fract(
+        sin(dot(p, vec2(127.1, 311.7))) *
+        43758.5453
+    );
+}
+
 float vnoise(vec2 p) {
-  vec2 i = floor(p); vec2 f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
-             mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+
+    vec2 u = f * f * (3.0 - 2.0 * f);
+
+    float a = hash(i);
+    float b = hash(i + vec2(1.0, 0.0));
+    float c = hash(i + vec2(0.0, 1.0));
+    float d = hash(i + vec2(1.0, 1.0));
+
+    return mix(
+        mix(a, b, u.x),
+        mix(c, d, u.x),
+        u.y
+    );
 }
 // How much snow sticks here (0..1).
 //   facingUp: 1 = flat, 0 = wall.  amount: 0..1 (uSnow).  slopeK: how fast steep faces shed snow.
@@ -487,45 +504,59 @@ uniform float uWinter;
 
 out vec4 fragColor;
 
-// random hash function for generating noise
-float hash(vec2 p) {
-    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
+// hash: a random number 0..1 for every grid cell; vnoise: smooth random values in between
+float hash3D(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453);    }
 
-float noise(vec2 p) {
+float noise3D(vec3 p) {
 
-    vec2 i = floor(p);
-    vec2 f = fract(p);
+    vec3 i = floor(p);
+    vec3 f = fract(p);
 
-    // Random values at the four corners
-    float a = hash(i);
-    float b = hash(i + vec2(1.0, 0.0));
-    float c = hash(i + vec2(0.0, 1.0));
-    float d = hash(i + vec2(1.0, 1.0));
+    vec3 u = f * f * (3.0 - 2.0 * f);
 
-    // Smooth interpolation
-    vec2 u = f * f * (3.0 - 2.0 * f);
+    // Eight corners of a cube
+    float a = hash3D(i + vec3(0, 0, 0));
+    float b = hash3D(i + vec3(1, 0, 0));
+    float c = hash3D(i + vec3(0, 1, 0));
+    float d = hash3D(i + vec3(1, 1, 0));
+
+    float e = hash3D(i + vec3(0, 0, 1));
+    float f1 = hash3D(i + vec3(1, 0, 1));
+    float g = hash3D(i + vec3(0, 1, 1));
+    float h = hash3D(i + vec3(1, 1, 1));
 
     return mix(
-        mix(a, b, u.x),
-        mix(c, d, u.x),
-        u.y
+        mix(
+            mix(a, b, u.x),
+            mix(c, d, u.x),
+            u.y
+        ),
+        mix(
+            mix(e, f1, u.x),
+            mix(g, h, u.x),
+            u.y
+        ),
+        u.z
     );
 }
 
-// Fractal Brownian Motion (fBm) for cloud generation
-float fbm(vec2 p) {
+float fbm3D(vec3 p) {
+
     float value = 0.0;
     float amplitude = 0.5;
+
     for (int i = 0; i < 5; i++) {
-        value += amplitude * noise(p);
-        // Increase frequency
+
+        value += amplitude * noise3D(p);
+
         p *= 2.0;
-        // Reduce amplitude
         amplitude *= 0.5;
     }
+
     return value;
 }
+
+
 void main() {
     vec3 direction = normalize(vDirection);
     // 0 at the horizon, 1 directly overhead
@@ -553,23 +584,21 @@ void main() {
     skyColor *= horizonDarkening;
 
     // Only generate clouds above the horizon
-    if (direction.y > 0.0) {
+    if (direction.y > -0.15) {
 
-      // Project the viewing direction onto a cloud layer
-      vec2 cloudUV =
-          direction.xz / max(direction.y, 0.08);
+    float cloudScale = mix(4.0, 2.5, uWinter);
 
-      // Cloud formation scale
-      cloudUV *= 1.5;
+    vec3 cloudPosition = direction * cloudScale;
 
-      // Animate clouds using wind
-      cloudUV += vec2(
-          uTime * uCloudSpeed,
-          uTime * uCloudSpeed * 0.3
-      );
+    // Animate the clouds using wind
+    cloudPosition += vec3(
+        uTime * uCloudSpeed,
+        0.0,
+        uTime * uCloudSpeed * 0.3
+    );
 
-      // Generate procedural cloud density
-      float cloudNoise = fbm(cloudUV);
+    // Generate spherical cloud formations
+    float cloudNoise = fbm3D(cloudPosition);
 
       // Convert noise into cloud formations
       float cloud = smoothstep(
@@ -578,10 +607,14 @@ void main() {
           cloudNoise
       );
 
-      // Fade clouds near the horizon
-      cloud *= smoothstep(
-          0.03, 0.15, direction.y
-      );
+    // Extend dome clouds toward the horizon
+    float horizonCloudFade = mix(
+        smoothstep(-0.05, 0.10, direction.y),  // Summer
+        smoothstep(-0.15, -0.02, direction.y), // Winter
+        uWinter
+    );
+
+    cloud *= horizonCloudFade;
 
       // Cloud colors
     vec3 dayCloudColor = mix(
@@ -625,8 +658,10 @@ void main() {
           cloud * mix(0.9, 1.0, uWinter)
       );
       // add some additional darkness during winter
-      skyColor *= mix(1.0, 0.75, uWinter);
     }
+    
+    skyColor *= mix(1.0, 0.75, uWinter);
+
     fragColor = vec4(skyColor, 1.0);
 }
 `;
@@ -1001,14 +1036,18 @@ const uShadowStrength = gl.getUniformLocation(program, "uShadowStrength");
 // };
 
 const skyUniforms = {
-  uModelView: gl.getUniformLocation(skyProgram, "uModelView"),
-  uProjection: gl.getUniformLocation(skyProgram, "uProjection"),
-  uDaylight: gl.getUniformLocation(skyProgram, "uDaylight"),
-  uSunDirection: gl.getUniformLocation(skyProgram, "uSunDirection"),
-  // cloud uniforms
-  uTime: gl.getUniformLocation(skyProgram, "uTime"),
-  uCloudCoverage: gl.getUniformLocation(skyProgram, "uCloudCoverage"),
-  uCloudSpeed: gl.getUniformLocation(skyProgram, "uCloudSpeed"),
+    uModelView: gl.getUniformLocation(skyProgram, "uModelView"),
+    uProjection: gl.getUniformLocation(skyProgram, "uProjection"),
+    uDaylight: gl.getUniformLocation(skyProgram, "uDaylight"),
+    uSunDirection: gl.getUniformLocation(skyProgram, "uSunDirection"),
+
+    // Cloud uniforms
+    uTime: gl.getUniformLocation(skyProgram, "uTime"),
+    uCloudCoverage: gl.getUniformLocation(skyProgram, "uCloudCoverage"),
+    uCloudSpeed: gl.getUniformLocation(skyProgram, "uCloudSpeed"),
+
+    // Winter uniform
+    uWinter: gl.getUniformLocation(skyProgram, "uWinter")
 };
 
 const duckEyeUniforms = {
@@ -1182,10 +1221,10 @@ const glassMesh = createMesh(createWindowGlass(house.windows, 0.1, 0.02));
 const pondMesh = createMesh(createPond(128, PondRadius, PondRadius));
 const pondRocksMesh = createMesh(createPondRocks(PondRadius-0.5, PondRadius-0.5, 200));
 const mountainMesh = createMesh(createMountain(300, 30, 220));
-const sunMesh = createMesh(createSphere(100,4));
-const moonMesh = createMesh(createSphere(100,4));
-const starMesh = createStarMesh(createStars(2500, 130));
-const skyMesh = createMesh(createSphere(64, 200));
+const sunMesh = createMesh(createSphere(100,23.5));
+const moonMesh = createMesh(createSphere(100,23.5));
+const starMesh = createStarMesh(createStars(2500, 700));
+const skyMesh = createMesh(createSphere(64, 900));
 function loadTexture(url) {
   const texture = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -1221,8 +1260,8 @@ const sunPosition = [0, 12, -40];
 const moonPosition = [0, 0, 85];
 const DAY_DURATION = 50;
 const NIGHT_DURATION = 50;
-const HORIZONTAL_RADIUS = 85;
-const VERTICAL_RADIUS = 85;
+const HORIZONTAL_RADIUS = 500;
+const VERTICAL_RADIUS = 500;
 let isDaytime = true;
 const HOUSE_OFFSET = [-80, 0, -45];
 const objects = [
@@ -1374,7 +1413,7 @@ function resizeCanvas() {
     canvas.width = Math.round(window.innerWidth * dpr);
     canvas.height = Math.round(window.innerHeight * dpr);
     gl.viewport(0, 0, canvas.width, canvas.height);
-    projection = perspective(Math.PI / 4, canvas.width / canvas.height, 0.1, 300);
+    projection = perspective(Math.PI / 4, canvas.width / canvas.height, 0.1, 1200);
 }
 window.addEventListener("resize", resizeCanvas);
 resizeCanvas();
@@ -1456,9 +1495,11 @@ function getDaylight() {
     if (!isDaytime) {
         return 0.0;
     }
+    const elevation = sunPosition[1] / VERTICAL_RADIUS;
+
     return Math.max(
         0.0,
-        Math.min(1.0, sunPosition[1] / 20)
+        Math.min(1.0, elevation / 0.235)
     );
 }
 // update the sun and moon positions based on the time of day
@@ -1503,7 +1544,7 @@ function updateLighting() {
         // Nighttime moonlight
         lightPosition = moonPosition;
         lightColor = moonColor;
-        intensity = 0.18 * Math.min(1.0, moonPosition[1] / 20);
+        intensity = 0.18 * Math.min(1.0, (moonPosition[1] / VERTICAL_RADIUS) / 0.235);
     }
 
     // Clouds block most direct sunlight and moonlight
@@ -1575,12 +1616,13 @@ function drawSky(t) {
     gl.uniformMatrix4fv(skyUniforms.uProjection, false, projection);
     gl.uniform1f(skyUniforms.uDaylight, getDaylight());
     gl.uniform1f(skyUniforms.uTime, t);
+    gl.uniform1f(skyUniforms.uWinter, snowing ? 1.0 : 0.0);
 
     // Send the current season to the shader
     gl.uniform1f(skyUniforms.uWinter,snowing ? 1.0 : 0.0);
 
     // Increase cloud coverage during winter
-    gl.uniform1f(skyUniforms.uCloudCoverage,snowing ? 0.97 : 0.55);
+    gl.uniform1f(skyUniforms.uCloudCoverage,snowing ? 0.98 : 0.55);
 
     // Stronger wind during winter
     gl.uniform1f(skyUniforms.uCloudSpeed,snowing ? 0.08 : 0.04);
