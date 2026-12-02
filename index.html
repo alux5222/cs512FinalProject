@@ -74,6 +74,109 @@
             accent-color: #2a7ab8;
         }
 
+        #windSlider {
+            width: 110px;
+            accent-color: #5a9a6a;
+        }
+
+        #walkBtn.active {
+            background: #2a7ab8;
+        }
+
+        #crosshair {
+            display: none;
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 6px;
+            height: 6px;
+            margin: -3px 0 0 -3px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.85);
+            box-shadow: 0 0 2px rgba(0, 0, 0, 0.8);
+            pointer-events: none;
+        }
+
+        #walkHint {
+            display: none;
+            position: absolute;
+            top: 70px;   /* at the top, so it doesn't cover your shoes */
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 6px 14px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.75);
+            font-family: sans-serif;
+            font-size: 14px;
+            pointer-events: none;
+        }
+
+        #compass {
+            position: absolute;
+            left: 12px;
+            bottom: 12px;
+            width: 110px;
+            height: 130px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.75);
+            font-family: sans-serif;
+        }
+
+        #compassDial {
+            position: absolute;
+            left: 10px;
+            top: 8px;
+            width: 90px;
+            height: 90px;
+            border-radius: 50%;
+            border: 2px solid #555;
+            box-sizing: border-box;
+        }
+
+        #compassDial .dir {
+            position: absolute;
+            font-size: 13px;
+            font-weight: bold;
+        }
+
+        /* arrow drawn with CSS: a shaft and a triangle tip, centered on the dial */
+        #compassArrow {
+            position: absolute;
+            left: 52px;
+            top: 18px;
+            width: 6px;
+            height: 70px;
+            transform-origin: 50% 50%;
+        }
+
+        #compassArrow::before {
+            content: "";
+            position: absolute;
+            left: 1px;
+            top: 14px;
+            width: 4px;
+            height: 56px;
+            background: #2a7ab8;
+        }
+
+        #compassArrow::after {
+            content: "";
+            position: absolute;
+            left: -7px;
+            top: 0;
+            border-left: 10px solid transparent;
+            border-right: 10px solid transparent;
+            border-bottom: 16px solid #2a7ab8;
+        }
+
+        #windText {
+            position: absolute;
+            bottom: 8px;
+            width: 100%;
+            text-align: center;
+            font-size: 14px;
+        }
+
         #timeLabel {
             min-width: 44px;
             font-variant-numeric: tabular-nums;
@@ -92,8 +195,27 @@
 
     <div id="timePanel">
         <button id="playBtn" title="Pause / play the day">⏸</button>
+        <button id="walkBtn" title="Walk around the park (V)">🚶</button>
         <input id="timeSlider" type="range" min="0" max="24" step="0.05" value="9" title="Time of day (0:00 - 24:00)">
         <span id="timeLabel">09:00</span>
+        <span id="windLabel">Wind</span>
+        <input id="windSlider" type="range" min="0" max="1" step="0.01" value="0.5" title="Wind strength (calm - strong)">
+    </div>
+
+    <!-- walking mode: a dot in the middle of the screen and the controls -->
+    <div id="crosshair"></div>
+    <div id="walkHint">W A S D: walk &nbsp;·&nbsp; drag: look around &nbsp;·&nbsp; Shift: run &nbsp;·&nbsp; V / Esc: stop walking</div>
+
+    <!-- wind compass: the dial turns with the camera, the arrow points where the wind blows -->
+    <div id="compass">
+        <div id="compassDial">
+            <span class="dir" style="top:2px; left:50%; transform:translateX(-50%); color:#c0392b">N</span>
+            <span class="dir" style="bottom:2px; left:50%; transform:translateX(-50%)">S</span>
+            <span class="dir" style="right:5px; top:50%; transform:translateY(-50%)">E</span>
+            <span class="dir" style="left:5px; top:50%; transform:translateY(-50%)">W</span>
+        </div>
+        <div id="compassArrow"></div>
+        <div id="windText">Breeze</div>
     </div>
 
     <div id="seasonButtons">
@@ -106,6 +228,7 @@
     <script src="trees.js"></script>
     <script src="particles.js"></script>
     <script src="benches.js"></script>
+    <script src="player.js"></script>
     <script type="module" src="main.js"></script>
 </body>
 
