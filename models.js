@@ -799,6 +799,83 @@ function createLeafCluster(leafCount, rx, ry, rz) {
     indices: new Uint16Array(indices)
   };
 }
+function createMountainFoothills(width = 300, depth = 70, segments = 200) {
+    const positions = [];
+    const normals = [];
+    const tangents = [];
+    const texCoords = [];
+    const indices = [];
+    function height(x, z) {
+        // Mountain position in world coordinates
+        const mountainZ = -170;
+        // Distance from the mountain
+        const distance = Math.abs(z + 15);
+
+        // Smoothly fade toward the outer edges
+        const t = Math.max(0, Math.min(1,
+            1.0 - distance / (depth * 0.5)
+        ));
+
+        const blend = t * t * (3.0 - 2.0 * t);
+
+        // Main gradual elevation
+        const base = 3.5 * blend;
+
+        // Natural rolling bumps
+        const bumps = blend * (
+            0.55 * Math.sin(x * 0.055 + z * 0.08) +
+            0.35 * Math.cos(x * 0.09 - z * 0.12) +
+            0.20 * Math.sin(x * 0.16 + z * 0.18)
+        );
+
+        // Slightly larger hills closer to the mountain
+        const extraRise = 2.0 * blend * blend;
+
+        return base + bumps + extraRise;
+    }
+    for (let iz = 0; iz <= segments; iz++) {
+        for (let ix = 0; ix <= segments; ix++) {
+
+            const x = (ix / segments - 0.5) * width;
+            const z = (iz / segments - 0.5) * depth;
+
+            const y = height(x, z);
+
+            positions.push(x, y, z);
+
+            const e = 0.1;
+            const dx = (height(x + e, z) - height(x - e, z)) / (2 * e);
+            const dz = (height(x, z + e) - height(x, z - e)) / (2 * e);
+
+            const len = Math.hypot(dx, 1, dz);
+
+            normals.push(-dx / len, 1 / len, -dz / len);
+            tangents.push(1, dx, 0);
+            texCoords.push(ix / segments * 20, iz / segments * 5);
+        }
+    }
+
+    for (let iz = 0; iz < segments; iz++) {
+        for (let ix = 0; ix < segments; ix++) {
+
+            const i = iz * (segments + 1) + ix;
+            const next = i + segments + 1;
+
+            indices.push(
+                i, next, i + 1,
+                i + 1, next, next + 1
+            );
+        }
+    }
+
+    return {
+        positions: new Float32Array(positions),
+        normals: new Float32Array(normals),
+        tangents: new Float32Array(tangents),
+        texCoords: new Float32Array(texCoords),
+        indices: new Uint16Array(indices)
+    };
+}
 
 function terrainHeight(x, z) {
     // Flat area underneath the pond
@@ -893,43 +970,84 @@ function createTerrain(size, resolution) {
         indices: new Uint16Array(indices)
     };
 }
-
-function createGround(size, pondRadius, segments, tiles)
-{
+function createGround(size, pondRadius, segments, tiles){
     const y = 0;
     const n = Math.ceil(segments/4)*4;
-
     const positions = [];
     const normals = [];
     const tangents = [];
     const texCoords = [];
     const indices = [];
+    
+function addVertex(x, z) {
 
-    function addVertex(x, z)
-    {
-        positions.push(x, y, z);
-        normals.push(0, 1, 0);
-        tangents.push(1, 0, 0);
-        texCoords.push(((x+size)/(2*size))*tiles, ((z+size)/(2*size))*tiles);
+    // Default ground height
+    let y = 0;
+
+    // Distance from the mountain base
+    const mountainDistance = Math.abs(z + 155);
+
+    // Localized blending area
+    const blend = Math.exp(
+        -(mountainDistance * mountainDistance) / 500
+    );
+
+    // Gentle elevation near the mountain
+    const mountainRise = 2.5 * blend;
+
+    // Natural uneven foothills
+    const bumps = blend * (
+        0.35 * Math.sin(x * 0.12 + z * 0.10) +
+        0.25 * Math.cos(x * 0.18 - z * 0.15) +
+        0.15 * Math.sin(x * 0.30 + z * 0.20)
+    );
+
+    y += mountainRise + bumps;
+
+    positions.push(x, y, z);
+
+    // Calculate normals for the uneven ground
+    const e = 0.1;
+
+    function getHeight(px, pz) {
+        const d = Math.abs(pz + 155);
+        const f = Math.exp(-(d * d) / 500);
+
+        return f * (
+            2.5 +
+            0.35 * Math.sin(px * 0.12 + pz * 0.10) +
+            0.25 * Math.cos(px * 0.18 - pz * 0.15) +
+            0.15 * Math.sin(px * 0.30 + pz * 0.20)
+        );
     }
 
-    for(let i=0; i<n; i++)
-    {
+    const dx = (getHeight(x + e, z) - getHeight(x - e, z)) / (2 * e);
+    const dz = (getHeight(x, z + e) - getHeight(x, z - e)) / (2 * e);
+
+    const len = Math.hypot(dx, 1, dz);
+
+    normals.push(-dx / len, 1 / len, -dz / len);
+
+    tangents.push(1, dx, 0);
+
+    texCoords.push(
+        ((x + size) / (2 * size)) * tiles,
+        ((z + size) / (2 * size)) * tiles
+    );
+}
+
+    for(let i=0; i<n; i++){
         const a = Math.PI/4 + (i*2*Math.PI)/n;
         addVertex(pondRadius*Math.cos(a), pondRadius*Math.sin(a));
     }
-
-    for(let i=0; i<n; i++)
-    {
+    for(let i=0; i<n; i++){
         const a = Math.PI/4 + (i*2*Math.PI)/n;
         const c = Math.cos(a);
         const s = Math.sin(a);
         const m = Math.max(Math.abs(c), Math.abs(s));
         addVertex((size*c)/m, (size*s)/m);
     }
-
-    for(let i=0; i<n; i++)
-    {
+    for(let i=0; i<n; i++){
         const j = (i+1)%n;
         const innerI = i;
         const innerJ = j;
@@ -1253,11 +1371,8 @@ function createStars(count = 1500, radius = 130) {
     for (let i = 0; i < count; i++) {
 
         const angle = Math.random() * Math.PI * 2;
-
         const y = Math.random();
-
         const horizontal = Math.sqrt(1 - y * y);
-
         const x = horizontal * Math.cos(angle);
         const z = horizontal * Math.sin(angle);
 
