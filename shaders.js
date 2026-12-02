@@ -539,7 +539,7 @@ uniform float uTime;
 uniform float uCloudCoverage;
 uniform float uCloudSpeed;
 uniform float uWinter;
-
+uniform vec3 uWindDirection;
 out vec4 fragColor;
 
 // hash: a random number 0..1 for every grid cell; vnoise: smooth random values in between
@@ -628,13 +628,9 @@ void main() {
 
     vec3 cloudPosition = direction * cloudScale;
 
-    // Animate the clouds using wind
-    cloudPosition += vec3(
-        uTime * uCloudSpeed,
-        0.0,
-        uTime * uCloudSpeed * 0.3
-    );
-
+    // Animate the clouds using wind directionally and over time
+    cloudPosition -= uWindDirection * uTime * uCloudSpeed;
+//cloudPosition -= vec3(0.4226, 0.0, -0.9063) * uTime * uCloudSpeed;
     // Generate spherical cloud formations
     float cloudNoise = fbm3D(cloudPosition);
 

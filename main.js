@@ -87,6 +87,8 @@ const skyUniforms = {
     uTime: gl.getUniformLocation(skyProgram, "uTime"),
     uCloudCoverage: gl.getUniformLocation(skyProgram, "uCloudCoverage"),
     uCloudSpeed: gl.getUniformLocation(skyProgram, "uCloudSpeed"),
+    uCloudDirection: gl.getUniformLocation(skyProgram, "uCloudDirection"),
+    uWindDirection: gl.getUniformLocation(skyProgram, "uWindDirection"),
 
     // Winter uniform
     uWinter: gl.getUniformLocation(skyProgram, "uWinter")
@@ -1257,7 +1259,11 @@ function drawSky(t) {
     gl.uniform1f(skyUniforms.uCloudCoverage, snowing ? 0.98 : 0.55);
 
     // Clouds move with the shared wind (stronger in winter, see updateWind)
-    gl.uniform1f(skyUniforms.uCloudSpeed, 0.01 + 0.06 * WIND.strength);
+    gl.uniform1f(skyUniforms.uCloudSpeed, 0.07 * WIND.strength);
+    gl.uniform3f(skyUniforms.uWindDirection, WIND_DIRECTION[0], WIND_DIRECTION[1], WIND_DIRECTION[2]);
+    console.log(
+        gl.getUniform(skyProgram, skyUniforms.uWindDirection)
+    );
     const length = Math.hypot(...sunPosition);
     const sunDirection = sunPosition.map(v => v / length);
     gl.uniform3fv(skyUniforms.uSunDirection, isDaytime ? sunDirection : [0, -1, 0]);
@@ -1272,6 +1278,8 @@ function drawSky(t) {
     gl.depthMask(true);
     gl.depthFunc(gl.LESS);
     gl.useProgram(program);
+
+
 }
 function drawStars(t) {
 
