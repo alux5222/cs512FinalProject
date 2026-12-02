@@ -350,6 +350,16 @@ void main() {
     // Aspen bark: plain texture 
     baseColor = texture(uTexture, vTexCoord).rgb;
     n = vec3(0.0, 0.0, 1.0);
+  } else if (uMapping == 12) {
+    // Shoes: solid color
+    baseColor = uColor;
+    n = vec3(0.0, 0.0, 1.0);
+  } else if (uMapping == 13) {
+    // Lobo logo on the shoes: a picture with a see-through background (discard = draw nothing there)
+    vec4 logo = texture(uTexture, vTexCoord);
+    if (logo.a < 0.5) discard;
+    baseColor = logo.rgb;
+    n = vec3(0.0, 0.0, 1.0);
   } else {
     // Normal mapping: the texture stores the tangent-space normal in [0, 1]
     n = normalize(texture(uTexture, vTexCoord).rgb * 2.0 - 1.0);
@@ -371,6 +381,8 @@ void main() {
       vWorldPos.z > uShelter.y && vWorldPos.z < uShelter.w && vWorldPos.y < uShelterY) {
     snowCover = 0.0;
   }
+  // no snow on your own shoes
+  if (uMapping == 12 || uMapping == 13) snowCover = 0.0;
   // snow is a smooth white layer: it hides the color AND the bumps of the texture under it
   //   the snow is a little uneven (drifts): its brightness varies slightly from place to place
   float drift = 0.95 + 0.05 * vnoise(vWorldPos.xz * 0.8);
@@ -1442,6 +1454,19 @@ const forest = createForest();
 const lamps = createLamps();
 const benches = createBenches();
 
+// ---------- Shoe parts (walking mode, see player.js) ----------
+const SHOE = 12, SHOE_LOGO = 13;
+const cubeMesh = createMesh(createCube());
+const loboTexture = loadTexture("images/lobo.png");
+const shoeParts = {
+  sole:  { mesh: cubeMesh, texture: loboTexture, mapping: SHOE,      color: [0.92, 0.92, 0.90] },   // white
+  upper: { mesh: cubeMesh, texture: loboTexture, mapping: SHOE,      color: [0.73, 0.05, 0.18] },   // Lobo cherry red
+  toe:   { mesh: ballMesh, texture: loboTexture, mapping: SHOE,      color: [0.73, 0.05, 0.18] },
+  heel:  { mesh: cubeMesh, texture: loboTexture, mapping: SHOE,      color: [0.62, 0.63, 0.64] },   // silver
+  lace:  { mesh: cubeMesh, texture: loboTexture, mapping: SHOE,      color: [0.95, 0.95, 0.95] },
+  logo:  { mesh: createMesh(createDecal()), texture: loboTexture, mapping: SHOE_LOGO, color: [1, 1, 1] }
+};
+
 // Street lamp light (the bulb sits 3.45 up the lamp, see drawLamp in trees.js)
 const LAMP_BULB_HEIGHT = 3.45 * TREE_SCALE;
 const LAMP_LIGHT_COLOR = [1.6, 1.25, 0.8];   // warm yellow, a bit strong so the pools show up
@@ -1679,11 +1704,67 @@ function keepCameraAboveGround() {
   }
 }
 
+// ---------- Walking mode (first person, see player.js) ----------
+let walking = false;
+const walker = createWalker();
+const walkKeys = { forward: false, back: false, left: false, right: false, run: false };
+const walkBtn = document.getElementById("walkBtn");
+const walkHint = document.getElementById("walkHint");
+
+function setWalking(on) {
+  walking = on;
+  walkBtn.classList.toggle("active", on);
+  walkHint.style.display = on ? "block" : "none";
+  document.getElementById("crosshair").style.display = on ? "block" : "none";
+}
+walkBtn.addEventListener("click", () => setWalking(!walking));
+
+// things you cannot walk through: circles (trees, lamps, benches, pond) and boxes (houses)
+function getObstacles() {
+  const circles = [{ x: 0, z: 0, r: PondRadius + 0.5 }];
+  for (const t of forest) circles.push({ x: t.x, z: t.z, r: (t.type === "fir" ? 1.6 : 0.3) * t.size });
+  for (const l of lamps) circles.push({ x: l.x, z: l.z, r: 0.2 });
+  for (const b of benches) circles.push({ x: b.x, z: b.z, r: 1.1 });
+  const boxes = [];
+  for (const b of buildings) {
+    const hw = b.house.width / 2, hd = b.house.depth / 2;
+    boxes.push({ x0: b.offset[0] - hw, x1: b.offset[0] + hw, z0: b.offset[2] - hd, z1: b.offset[2] + hd });
+  }
+  return { circles, boxes, limit: 72 };
+}
+let obstacles = null;   // made the first time we walk (everything exists by then)
+
+function setWalkKey(e, down) {
+  switch (e.key.toLowerCase()) {
+    case "w": case "arrowup":    walkKeys.forward = down; break;
+    case "s": case "arrowdown":  walkKeys.back = down; break;
+    case "a": case "arrowleft":  walkKeys.left = down; break;
+    case "d": case "arrowright": walkKeys.right = down; break;
+    case "shift":                walkKeys.run = down; break;
+    default: return false;
+  }
+  return true;
+}
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;
+  if (e.key === "v" || e.key === "V") { setWalking(!walking); return; }
+  if (walking && setWalkKey(e, true)) e.preventDefault();
+});
+document.addEventListener("keyup", e => { setWalkKey(e, false); });
+
 let mouseDown = false, lastX, lastY;
 canvas.addEventListener("mousedown", e => { mouseDown = true; lastX = e.clientX; lastY = e.clientY; });
 window.addEventListener("mouseup", () => mouseDown = false);
 window.addEventListener("mousemove", e => {
   if (!mouseDown) return;
+  if (walking) {
+    // look around: turn left/right and up/down (down only until half of each shoe shows, see player.js)
+    walker.yaw += (e.clientX - lastX) * 0.005;
+    walker.pitch += (e.clientY - lastY) * 0.005;
+    walker.pitch = Math.max(-1.2, Math.min(MAX_LOOK_DOWN, walker.pitch));
+    lastX = e.clientX; lastY = e.clientY;
+    return;
+  }
   dragRotY += (e.clientX - lastX) * 0.01;
   dragRotX += (e.clientY - lastY) * 0.01;
   lastX = e.clientX; lastY = e.clientY;
@@ -1692,6 +1773,10 @@ window.addEventListener("mousemove", e => {
 
 document.addEventListener("keydown", e => {
   if (e.target.tagName === "INPUT") return;   // keys on the time slider move the slider, not the camera
+  if (walking) {
+    if (e.key === "Escape") setWalking(false);   // Escape leaves walking mode
+    return;                                      // walking keys are handled in "Walking mode"
+  }
   const step = 0.2;
   switch (e.key) {
     case "ArrowUp": camY -= step; break;
@@ -1764,6 +1849,7 @@ function hitSphere(ray, center, radius) {
 }
 
 canvas.addEventListener("dblclick", e => {
+  if (walking) return;                       // (later: interact with things while walking)
   if (zoomedIn) { flyHome(); return; }       // double-click again: fly back out
 
   const ray = rayThroughPixel(e.clientX, e.clientY);
@@ -2553,6 +2639,16 @@ function render(time) {
   const f = transformPoint(rotation, focus);
   view = multiply(rotateX(lookUp), translate(camX - f[0], camY - f[1], camZ - f[2]));
   cameraTurn = multiply(rotateX(lookUp), rotation);
+  if (walking) {
+    // first person: turn the world around the eye, then move the eye to the middle
+    //   view * rotation = R * T(-eye), written as T(-(R * eye)) * R
+    if (!obstacles) obstacles = getObstacles();
+    updateWalker(walker, walkKeys, dt, obstacles);
+    rotation = multiply(rotateX(walker.pitch), rotateY(walker.yaw));
+    const e = transformPoint(rotation, walkerEye(walker));
+    view = translate(-e[0], -e[1], -e[2]);
+    cameraTurn = rotation;
+  }
   drawSky(t);
   gl.uniformMatrix4fv(uProjection, false, projection);
   // update the lighting based on the sun and moon positions
@@ -2656,6 +2752,7 @@ function render(time) {
   // trees and street lights (trees.js)
   drawPondRocks();
   drawForest(forest, treeParts, drawPart, WIND);
+  if (walking) drawShoes(walker, shoeParts, drawPart);   // your own shoes (walking mode)
   drawLamps(lamps, treeParts, drawPart);
   drawBenches(benches, benchParts, drawPart);
   drawDuck(duck, drawDuckPart);
