@@ -1280,7 +1280,7 @@ const moonMesh = createMesh(createSphere(100,23.5));
 const starMesh = createStarMesh(createStars(2500, 700));
 const skyMesh = createMesh(createSphere(64, 900));
 const benchMesh = createMesh(createCube());
-const duckFoodMesh = createMesh(createSphere(12,1.0));
+const duckFoodMesh = createMesh(createSphere(6,1.0));
 const fountainDiskMesh = createMesh(createDisk(PondRadius,128));
 const fountainCylinderMesh = createMesh(createCylinder(64));
 function loadTexture(url) {
@@ -1298,27 +1298,66 @@ function loadTexture(url) {
   image.src = url;
   return texture;
 }
+let duckFoodPieces = [];
 
+const FOOD_COUNT = 25;
+const FOOD_SPREAD = 1.5;
 const duckFoodPart = {
     mesh: duckFoodMesh,
     texture: null,
     mapping: 2,
     color: [0.76, 0.52, 0.25]
 };
+function createDuckFood(position) {
+
+    duckFoodPieces = [];
+
+    for (let i = 0; i < FOOD_COUNT; i++) {
+
+        const angle = Math.random() * Math.PI * 2;
+        const radius = Math.sqrt(Math.random()) * FOOD_SPREAD;
+
+        const x = position.x + Math.cos(angle) * radius;
+        const z = position.z + Math.sin(angle) * radius;
+
+        // Prevent food from appearing outside the pond
+        if (Math.hypot(x, z) > PondRadius - 0.3) {
+            continue;
+        }
+
+        duckFoodPieces.push({
+            x: x,
+            y: position.y,
+            z: z,
+            size: 0.08 + Math.random() * 0.08,
+            rotation: Math.random() * Math.PI * 2
+        });
+    }
+}
 function drawDuckFood() {
 
     if (duckTarget === null) return;
 
-    const model = multiply(
-        translate(
-            duckTarget.x,
-            duckTarget.y + 0.5,
-            duckTarget.z
-        ),
-        scale(0.5, 0.5, 0.5)
-    );
+    for (const food of duckFoodPieces) {
 
-    drawPart(duckFoodPart, model);
+        const model = multiply(
+            translate(
+                food.x,
+                food.y + 0.08,
+                food.z
+            ),
+            multiply(
+                rotateY(food.rotation),
+                scale(
+                    food.size,
+                    food.size * 0.45,
+                    food.size * 0.75
+                )
+            )
+        );
+
+        drawPart(duckFoodPart, model);
+    }
 }
 const groundTexture = loadTexture("images/mudground.webp");
 const pavementTexture = loadTexture("images/pavement.webp");
@@ -1987,6 +2026,7 @@ canvas.addEventListener("click", event => {
     if (position === null) return;
 
     duckTarget = position;
+    createDuckFood(position);
 
     console.log("Duck target:", duckTarget);
 });
