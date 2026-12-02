@@ -2450,12 +2450,140 @@ const duckParts = {
     eye:  { mesh: duckMeshes.sphere,   isEye: true },
 };
 const duck = createDuck(duckParts);
+const duckNodes = {};
+for(const name of ["body", "neck", "head", "tail","legL", "legR", "shinL", "shinR", "footL", "footR"])
+{
+    duckNodes[name] = findNode(duck.body, name);
+    duckNodes[name].angles = duckNodes[name].angles || [0, 0, 0];
+}
+const DUCK_MOVEMENT ={
+    mode: "swim",
+    target: [8,0],
+    timer: 25,
+    stridePhase: 0,
+    dip: 0,
+    dipTarget: 0,
+    dipTimer: 5,
+}
+const DUCK_WATER_Y = -0.1;
+const DUCK_GROUND_Y = 0.05;
+const duckRand = (a, b) => a + Math.random()*(b-a);
+function duckHeight(r, S) {
+  const floating = DUCK_WATER_Y + 0.12 * S;
+  const standing = DUCK_GROUND_Y + 0.75 * S;
+  return floating + (standing - floating) * duckSmooth(14.4, 16.6, r);
+}
+function duckPoint(angle, rMin, rMax) {
+  for (let i = 0; i < 20; i++) {
+    const r = duckRand(rMin, rMax);
+    const x = r * Math.cos(angle), z = r * Math.sin(angle);
+    if (!lamps.some(l => Math.hypot(x - l.x, z - l.z) < 1.5)) return [x, z];
+    angle += duckRand(-0.2, 0.2);
+  }
+  return [rMax * Math.cos(angle), rMax * Math.sin(angle)];
+}
+function updateDuck(dt, t)
+{
+    const move = DUCK_MOVEMENT, p = duck.position, S = duck.scale;
+    const r = Math.hypot(p[0], p[2]);
+    const angle = Math.atan2(p[2], p[0]);
+    const swimming = r < 14.5;
+
+    move.timer -= dt;
+    const dx = move.target[0] - p[0], dz = move.target[1] - p[2];
+    if (Math.hypot(dx, dz) < 0.8 * S) 
+    {
+        if (move.mode === "swim") 
+        {
+            if (move.timer > 0) 
+            {
+                move.target = duckPoint(angle + duckRand(-1, 1), 6, 11.5);
+            } 
+            else 
+            {
+                move.mode = "toShore";
+                move.target = duckPoint(angle + duckRand(-0.5, 0.5), 18.5, 18.5);
+            }
+        } 
+        else if (move.mode === "toShore") 
+        {
+            move.mode = "walk";
+            move.timer = duckRand(12, 20);
+            move.target = duckPoint(angle + duckRand(-0.7, 0.7), 17.5, 22.5);
+        } 
+        else if (move.mode === "walk") 
+        {
+            if (move.timer > 0) 
+            {
+                move.target = duckPoint(angle + duckRand(-0.7, 0.7), 17.5, 22.5);
+            } 
+            else 
+            {
+                move.mode = "toPond";
+                move.target = duckPoint(angle, 10, 10);
+            }
+        } 
+        else 
+        {
+            move.mode = "swim";
+            move.timer = duckRand(20, 35);
+            move.target = duckPoint(angle + duckRand(-1, 1), 6, 11.5);
+        }
+    }
+
+    duck.heading = (duck.heading % 360 + 360) % 360;
+    const wanted = Math.atan2(dx, dz) / DUCK_RAD;
+    const turn = ((wanted - duck.heading + 540) % 360) - 180;
+    const maxTurn = (swimming ? 60 : 100) * dt;
+    duck.heading += Math.max(-maxTurn, Math.min(maxTurn, turn));
+
+    let speed = (swimming ? 1.8 : 1.4) * S;
+    speed *= Math.max(0.15, 1 - Math.abs(turn) / 100);
+    speed *= 1 - 0.7 * move.dip;
+    const h = duck.heading * DUCK_RAD;
+    p[0] += Math.sin(h) * speed * dt;
+    p[2] += Math.cos(h) * speed * dt;
+
+    const land = duckSmooth(14.5, 16.0, r);
+    move.stridePhase += (speed / S) * 6.0 * dt;
+    const ph = move.stridePhase;
+    p[1] = duckHeight(r, S)
+       + land * 0.04 * S * Math.abs(Math.sin(ph))
+       + (1 - land) * 0.02 * S * Math.sin(t * 2.2);
+
+    for (const [side, offset] of [["L", 0], ["R", Math.PI]]) 
+    {
+        const a = ph + offset;
+        const hip  = 32 * Math.sin(a) * land;
+        const knee = 45 * Math.max(0, -Math.cos(a)) * land;
+        duckNodes["leg" + side].angles[0] = hip;
+        duckNodes["shin" + side].angles[0] = knee;
+        duckNodes["foot" + side].angles[0] = -(hip + knee);
+    }
+    duckNodes.body.angles[2] = 5 * Math.sin(ph) * land + 1.5 * Math.sin(t * 1.8) * (1 - land);
+    duckNodes.tail.angles[1] = 10 * Math.sin(ph) * land + 4 * Math.sin(t * 1.5);
+
+    if (move.dipTarget === 1) 
+    {
+        move.dipTimer -= dt;
+        if (move.dipTimer <= 0) move.dipTarget = 0;
+    }
+    move.dip += (move.dipTarget - move.dip) * Math.min(1, dt * 3);
+
+    const dipNeck = 125 + 25 * land;
+    const billDown = 65 + 5 * land;
+    const neck = 25 + (dipNeck - 25) * move.dip + 3 * Math.sin(t * 1.7) * (1 - move.dip);
+    duckNodes.neck.angles[0] = neck;
+    duckNodes.head.angles[0] = -neck + billDown * move.dip;
+}
+
 // Render loop
 let lastTime = 0;
 function render(time) {
   const t = time / 1000;
   const dt = Math.min(t - lastTime, 0.1);   // seconds since the last frame (capped if the tab was hidden)
   lastTime = t;
+  updateDuck(dt, t);
   // time of day: moves forward by itself, unless paused or the slider is being dragged
   if (timePlaying && !draggingTime) cycleTime = (cycleTime + dt) % CYCLE;
   updateSunAndMoon(cycleTime);

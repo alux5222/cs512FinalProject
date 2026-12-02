@@ -1139,14 +1139,14 @@ function createDuck(duckParts)
     name: s>0? "eyeL":"eyeR",
     part: duckParts.eye,
     joint: [0.21*s, 0.075, 0.20],
-    angles: [0, 0.75*s, 0],
+    angles: [0, 75*s, 0],
     scale: [0.065, 0.065, 0.065],
   });
 
   return {
     position: [20, 0.8, 0],
     heading: 0,
-    scale: 1,
+    scale: 0.6,
     body: {
       name: "body",
       part: duckParts.body,
