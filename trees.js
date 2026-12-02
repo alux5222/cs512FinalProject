@@ -18,6 +18,8 @@ const POND_RADIUS = 15;
 const LAYOUT_SCALE_X = POND_RADIUS / 14;
 const LAYOUT_SCALE_Z = POND_RADIUS / 9;
 const TREE_SCALE = 1.3;
+const ASPEN_SCALE = 1.3;   // aspens only: 1.3 = 30% taller and wider than before
+const LAMP_SCALE = 1.6;    // street lamps (they used TREE_SCALE = 1.3 before)
 
 // [x, z, size] in the duck pond layout
 const ASPEN_SPOTS = [
@@ -42,7 +44,7 @@ function createForest() {
       if (z < -36) z = -36;      // stay in front of the mountains (they start at z = -38)
       if (x > 46) x = 46;        // stay on the ground (it ends at x = -50 and 50)
       if (x < -46) x = -46;
-      trees.push({ type: type, x: x, y: 0, z: z, size: spots[i][2] * TREE_SCALE,
+      trees.push({ type: type, x: x, y: 0, z: z, size: spots[i][2] * TREE_SCALE * (type === "aspen" ? ASPEN_SCALE : 1),
                    crown: i % 3 });   
     }
   }
@@ -159,8 +161,75 @@ function drawFir(tree, parts, drawPart, wind) {
 
 // ---------------------------------------------------------------- street light
 function drawLamp(lamp, parts, drawPart) {
-  const base = multiply(translate(lamp.x, lamp.y, lamp.z), scale(TREE_SCALE, TREE_SCALE, TREE_SCALE));
+  const base = multiply(translate(lamp.x, lamp.y, lamp.z), scale(LAMP_SCALE, LAMP_SCALE, LAMP_SCALE));
   drawPart(parts.lampPole, multiply(base, multiply(translate(0, 1.6, 0), scale(0.07, 1.6, 0.07))));   // pole
   drawPart(parts.lampPole, multiply(base, multiply(translate(0, 3.25, 0), scale(0.18, 0.05, 0.18)))); // cap
   drawPart(parts.lampGlow, multiply(base, multiply(translate(0, 3.45, 0), scale(0.2, 0.2, 0.2))));     // bulb
+}
+
+// ---------------------------------------------------------------- spring flowers
+// Small white daisy-like flowers (like the spring button icon) scattered on the grass.
+// In spring they grow one by one, at random: each one has its own moment (start) when it starts.
+// Each flower is a little hierarchy too:
+//   ground -> stem -> two leaves on the stem
+//                  -> flower head -> yellow center + 6 white petals around it
+function createDandelions(count, trees) {
+  const flowers = [];
+  while (flowers.length < count) {
+    const angle = Math.random() * Math.PI * 2;
+    const r = 25 + Math.random() * 40;                  // on the grass, around the paved ring
+    const x = r * Math.cos(angle), z = r * Math.sin(angle);
+    if (Math.abs(x) > 65 || z < -54 || z > 64) continue; // stay in the park (not in the houses or mountains)
+    let nearTree = false;
+    for (const t of trees) if (Math.hypot(x - t.x, z - t.z) < 1.5) nearTree = true;
+    if (nearTree) continue;
+    flowers.push({ x: x, z: z, size: 0.8 + Math.random() * 0.5,
+                   start: Math.random() * 0.75,         // when it starts to grow (0 .. 0.75 of spring)
+                   turn: Math.random() * Math.PI * 2 });
+  }
+  return flowers;
+}
+
+function smoothStep(a, b, v) {
+  const t = Math.min(Math.max((v - a) / (b - a), 0), 1);
+  return t * t * (3 - 2 * t);
+}
+
+const PETALS = 6;
+
+// bloom: 0 = no flowers ... 1 = every flower fully grown
+function drawDandelions(flowers, parts, drawPart, bloom, wind) {
+  if (bloom <= 0) return;
+  for (const f of flowers) {
+    const grow = smoothStep(f.start, f.start + 0.2, bloom);         // the stem grows up first...
+    if (grow <= 0) continue;
+    const open = smoothStep(f.start + 0.12, f.start + 0.25, bloom); // ...then the petals open
+
+    // level 0: the plant on the ground, swaying in the wind (same joint bend as the trees)
+    let base = multiply(translate(f.x, 0, f.z), multiply(rotateY(f.turn), scale(f.size, f.size, f.size)));
+    if (wind && wind.strength > 0) base = multiply(base, windBend(wind, jointAngle(wind, f, 0.15, 0.2, 3.0, 0)));
+
+    // level 1: the stem, 0.4 m tall when fully grown (a bit big, so you can see them from afar)
+    const height = 0.4 * grow;
+    drawPart(parts.stem, multiply(base, multiply(translate(0, height / 2, 0), scale(0.012, height / 2, 0.012))));
+
+    // level 2a: two leaves on the stem, one on each side, pointing up and out (like the icon)
+    for (let side = -1; side <= 1; side += 2) {
+      const joint = multiply(base, multiply(translate(0, height * 0.3, 0), rotateZ(-side * 0.9)));
+      drawPart(parts.leaf, multiply(joint, multiply(translate(0, 0.07 * grow, 0), scale(0.035 * grow, 0.07 * grow, 0.012))));
+    }
+
+    // level 2b: the flower head on top of the stem, facing up and a little to the side
+    if (open > 0) {
+      const head = multiply(base, multiply(translate(0, height, 0), rotateX(0.35)));
+      // yellow center
+      drawPart(parts.head, multiply(head, scale(0.035, 0.02, 0.035)));
+      // level 3: white petals around the center; each one is placed in the head's frame
+      for (let i = 0; i < PETALS; i++) {
+        const petal = multiply(head, multiply(rotateY(i * 2 * Math.PI / PETALS),
+                                              multiply(translate(0.065 * open, 0, 0), rotateZ(0.15))));
+        drawPart(parts.petal, multiply(petal, scale(0.045 * open, 0.008, 0.028 * open)));
+      }
+    }
+  }
 }
