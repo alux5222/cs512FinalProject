@@ -1101,7 +1101,7 @@ function createBuilding(o){
   return {walls:finishMesh(walls), floor:finishMesh(floor), roof:finishMesh(roof), chimney:finishMesh(chimney), flue: finishMesh(flue), chimneyTops, windows, width:o.width, depth:o.depth};
 }
 
-function createDuck(duckParts)
+function createDuck(duckParts, location)
 {
   const wing = s=> ({
     name: s>0? "wingL":"wingR",
@@ -1139,14 +1139,14 @@ function createDuck(duckParts)
     name: s>0? "eyeL":"eyeR",
     part: duckParts.eye,
     joint: [0.21*s, 0.075, 0.20],
-    angles: [0, 0.75*s, 0],
+    angles: [0, 75*s, 0],
     scale: [0.065, 0.065, 0.065],
   });
 
   return {
-    position: [20, 0.8, 0],
+    position: location,
     heading: 0,
-    scale: 1,
+    scale: 0.6,
     body: {
       name: "body",
       part: duckParts.body,
