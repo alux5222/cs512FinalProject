@@ -1299,9 +1299,15 @@ function loadTexture(url) {
   return texture;
 }
 let duckFoodPieces = [];
+let duckFoodGroups = [];
+let nextFoodId = 0;
 
 const FOOD_COUNT = 25;
 const FOOD_SPREAD = 0.5;
+
+//const FOOD_DETECTION_RADIUS = 15.0;
+const FOOD_TIE_DISTANCE = 0.1;
+
 const duckFoodPart = {
     mesh: duckFoodMesh,
     texture: null,
@@ -1310,7 +1316,13 @@ const duckFoodPart = {
 };
 function createDuckFood(position) {
 
-    duckFoodPieces = [];
+        const group = {
+        id: nextFoodId++,
+        x: position.x,
+        y: position.y,
+        z: position.z,
+        owner: null
+    };
 
     for (let i = 0; i < FOOD_COUNT; i++) {
 
@@ -1326,18 +1338,23 @@ function createDuckFood(position) {
         }
 
         duckFoodPieces.push({
+            groupId: group.id,
             x: x,
             y: position.y,
             z: z,
             size: 0.08 + Math.random() * 0.08,
             rotation: Math.random() * Math.PI * 2
         });
+
+    }
+        // Only register groups that contain food
+    if (duckFoodPieces.some(food => food.groupId === group.id)) {
+        duckFoodGroups.push(group);
     }
 }
 function drawDuckFood() {
 
-    if (duckTarget === null) return;
-
+    if (duckFoodPieces.length === 0) return;
     for (const food of duckFoodPieces) {
 
         const model = multiply(
@@ -1966,9 +1983,6 @@ function rayThroughPixel(px, py) {
   return { origin, dir: dir.map(v => v / len) };
 }
 
-// selected destination for the duck
-let duckTarget = null;
-
 // calculate where the ray intersects the pond.
 function hitPond(ray) {
     const pondY = -0.1
@@ -2029,10 +2043,7 @@ canvas.addEventListener("click", event => {
 
     if (position === null) return;
 
-    duckTarget = position;
     createDuckFood(position);
-
-    console.log("Duck target:", duckTarget);
 });
 
 // Ray-sphere intersection: distance along the ray to the sphere, or -1 if it misses
@@ -2851,8 +2862,86 @@ function duckPoint(angle, rMin, rMax) {
   }
   return [rMax * Math.cos(angle), rMax * Math.sin(angle)];
 }
-let duckFoodOwner = null;
-let activeDuckFoodTarget = null;
+
+function findClosestAvailableDuck(food) {
+
+    let candidates = [];
+
+    for (const d of ducks) {
+
+        // Skip ducks already approaching or eating food
+        if (d.ai.foodTarget !== null) continue;
+
+        if (d.ai.mode === "toFood" ||
+            d.ai.mode === "eating") continue;
+
+        if (d.ai.holding || d.ai.custom) continue;
+
+        const p = d.duck.position;
+
+        const distance = Math.hypot(
+            food.x - p[0],
+            food.z - p[2]
+        );
+
+        candidates.push({
+            duck: d,
+            distance: distance
+        });
+        
+    }
+
+    if (candidates.length === 0) return null;
+
+    // Sort from closest to farthest
+    candidates.sort((a, b) => a.distance - b.distance);
+
+    const minDistance = candidates[0].distance;
+
+    // Find ducks that are approximately equally close
+    const tied = candidates.filter(c =>
+        c.distance - minDistance <= FOOD_TIE_DISTANCE
+    );
+
+    // Randomly choose among equally close ducks
+    const index = Math.floor(Math.random() * tied.length);
+
+    return tied[index].duck;
+}
+
+
+function assignDuckFood() {
+
+    if (snowing || iceAmount > 0) return;
+
+    for (const food of duckFoodGroups) {
+
+        // This food already belongs to another duck
+        if (food.owner !== null) continue;
+
+        const d = findClosestAvailableDuck(food);
+
+        if (d === null) continue;
+
+        // Assign ownership of this specific food group
+        food.owner = d;
+
+        const ai = d.ai;
+
+        ai.foodTarget = food;
+        ai.mode = "toFood";
+
+        ai.target = [food.x, food.z];
+
+        ai.custom = false;
+        ai.holding = false;
+        ai.holdAfter = false;
+
+        ai.dipTarget = 0;
+        ai.eatTimer = 0;
+        ai.stuck = 0;
+    }
+}
 
 function updateDuck(d, dt, t)
 {
@@ -2866,50 +2955,6 @@ function updateDuck(d, dt, t)
     let r = Math.hypot(p[0], p[2]);
     let angle = Math.atan2(p[2], p[0]);
     let swimming = r < 14.5;
-
-    // ----------------------------------
-    // FOOD TARGET ASSIGNMENT
-    // ----------------------------------
-
-    // Detect when a new food target is created
-    if (duckTarget !== activeDuckFoodTarget) {
-        activeDuckFoodTarget = duckTarget;
-        duckFoodOwner = null;
-    }
-
-    // Release owner when there is no food target
-    if (duckTarget === null) {
-        duckFoodOwner = null;
-        activeDuckFoodTarget = null;
-    }
-
-    // Only one duck can claim the food
-    if (duckTarget !== null &&
-        (duckFoodOwner === null || duckFoodOwner === d)) {
-
-        if (duckFoodOwner === null) {
-            duckFoodOwner = d;
-        }
-
-        if (ai.foodTarget !== duckTarget) {
-
-            ai.foodTarget = duckTarget;
-            ai.mode = "toFood";
-
-            ai.target = [
-                duckTarget.x,
-                duckTarget.z
-            ];
-
-            ai.custom = false;
-            ai.holding = false;
-            ai.holdAfter = false;
-
-            ai.dipTarget = 0;
-            ai.eatTimer = 0;
-            ai.stuck = 0;
-        }
-    }
 
     // ----------------------------------
     // MOVEMENT AND ARRIVAL
@@ -3055,24 +3100,44 @@ function updateDuck(d, dt, t)
 
     if (ai.mode === "eating") {
 
+        const food = ai.foodTarget;
+
         ai.eatTimer += dt;
 
-        if (ai.eatTimer >= 0.8) {
+        if (food !== null && ai.eatTimer >= 0.8) {
 
             ai.eatTimer = 0;
 
-            // Eat up to four pieces
-            duckFoodPieces.splice(0, 4);
+            let eaten = 0;
 
-            // Trigger another head dip
+            // Only eat pellets belonging to this duck's food group
+            for (let i = duckFoodPieces.length - 1; i >= 0; i--) {
+
+                if (duckFoodPieces[i].groupId === food.id) {
+
+                    duckFoodPieces.splice(i, 1);
+
+                    eaten++;
+
+                    if (eaten >= 4) break;
+                }
+            }
+
             ai.dipTarget = 1;
             ai.dipTimer = 0.4;
         }
 
-        // Finished eating
-        if (duckFoodPieces.length === 0) {
+        // Check whether this specific food group is finished
+        const finished = food === null ||
+            !duckFoodPieces.some(piece =>
+                piece.groupId === food.id
+            );
 
-            duckTarget = null;
+        if (finished) {
+
+            duckFoodGroups = duckFoodGroups.filter(
+                group => group !== food
+            );
 
             ai.foodTarget = null;
             ai.dipTarget = 0;
@@ -3085,10 +3150,6 @@ function updateDuck(d, dt, t)
                 6,
                 11.5
             );
-
-            // Release food ownership
-            duckFoodOwner = null;
-            activeDuckFoodTarget = null;
         }
     }
 
@@ -3176,12 +3237,13 @@ function updateDuck(d, dt, t)
     p[0] += Math.sin(h) * speed * dt;
     p[2] += Math.cos(h) * speed * dt;
 
-    // Keep ducks inside the pond boundary
+    // Prevent ducks from swimming through the fountain
     const r2 = Math.hypot(p[0], p[2]);
+    const minRadius = 0.8;
 
-    if (r2 < 5 && r2 > 0.001) {
-        p[0] *= 5 / r2;
-        p[2] *= 5 / r2;
+    if (r2 < minRadius && r2 > 0.001) {
+        p[0] *= minRadius / r2;
+        p[2] *= minRadius / r2;
     }
 
     // Recalculate position-dependent values
@@ -3284,7 +3346,13 @@ function separateDucks() {
 }
 
 function updateDucks(dt, t) {
-    for (const d of ducks) updateDuck(d, dt, t);
+
+    assignDuckFood();
+
+    for (const d of ducks) {
+        updateDuck(d, dt, t);
+    }
+
     separateDucks();
 }
 
@@ -3322,7 +3390,17 @@ function duckRelease() {
     }
 }
 function sendDucksToShelter()
-{
+{   
+    duckFoodPieces.length = 0;
+    duckFoodGroups.length = 0;
+
+    for (const d of ducks) {
+
+        d.ai.foodTarget = null;
+        d.ai.dipTarget = 0;
+        d.ai.eatTimer = 0;
+        d.ai.mode = "walk";
+    }
     duckShelter(ducks[0], [benches[0].x, benches[0].z]);
     duckShelter(ducks[1], [benches[1].x, benches[1].z]);
     duckShelter(ducks[2], [benches[2].x, benches[2].z]);
