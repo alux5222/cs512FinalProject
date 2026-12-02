@@ -2449,7 +2449,7 @@ const duckParts = {
     foot: { mesh: duckMeshes.cone,     texture: duckTextures.head, mapping: TREE_COLOR,   color: [0.92, 0.48, 0.10] },
     eye:  { mesh: duckMeshes.sphere,   isEye: true },
 };
-const duck = createDuck(duckParts);
+const duck = createDuck(duckParts, [20, 0.8, 0]);
 const duckNodes = {};
 for(const name of ["body", "neck", "head", "tail","legL", "legR", "shinL", "shinR", "footL", "footR"])
 {

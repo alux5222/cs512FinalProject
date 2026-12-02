@@ -1101,7 +1101,7 @@ function createBuilding(o){
   return {walls:finishMesh(walls), floor:finishMesh(floor), roof:finishMesh(roof), chimney:finishMesh(chimney), flue: finishMesh(flue), chimneyTops, windows, width:o.width, depth:o.depth};
 }
 
-function createDuck(duckParts)
+function createDuck(duckParts, location)
 {
   const wing = s=> ({
     name: s>0? "wingL":"wingR",
@@ -1144,7 +1144,7 @@ function createDuck(duckParts)
   });
 
   return {
-    position: [20, 0.8, 0],
+    position: location,
     heading: 0,
     scale: 0.6,
     body: {
