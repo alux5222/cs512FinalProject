@@ -1253,9 +1253,9 @@ const PondRadius = 15;
 const groundMesh = createMesh(createGround(150, PondRadius, 128, 40));
 const circularPavementMesh = createMesh(createCircularPavement(PondRadius+1, PondRadius+1+8, 128, 0.2));
 const grasslandMesh = createMesh(createGround(150, PondRadius+9, 150, 60));
-const house1 = createBuilding({width:20, depth:30, wallHeight:10, wallT:0.5, floorT:0.3,
-    roofT:0.4, overhang:1, windowsFront:1, windowsBack:1, windowsLeft:1, windowsRight:1, windowW:10, windowH:6, sillH:1, uvScale:0.2,
-    chimneys:[{x:5, z:-10, w:2, d:2, h:5},]});
+const house1 = createBuilding({width:20, depth:30, wallHeight:8, wallT:0.5, floorT:0.3,
+    roofT:0.4, overhang:1, windowsFront:1, windowsBack:1, windowsLeft:1, windowsRight:1, windowW:10, windowH:5, sillH:1, uvScale:0.2,
+    chimneys:[{x:5, z:-10, w:2, d:2, h:3},]});
 const house2 = createBuilding({width:30, depth:40, wallHeight:8, wallT:0.5, floorT:0.3,
     roofT:0.4, overhang:0, windowsFront:1, windowsBack:1, windowsLeft:2, windowsRight:2, windowW:10, windowH:4, sillH:1, uvScale:0.2,
     chimneys:[]});
@@ -1384,7 +1384,7 @@ let isDaytime = true;
 // Houses around the park, with room to walk between them (the trees fill x = -46..46, z = -36..20;
 // the mountains start at z = -58; the hills around everything start about 146 from the middle):
 //   west row (left, x < -72), back row (z > 70), east row (right, x > 70). Same houses and order as before.
-const HOUSE_OFFSET = [[-85, 0, -35], [-88, 0, 12], [-88, 8, 12], [-86.5, 0, 66], [-86.5, 8, 66],
+const HOUSE_OFFSET = [[-65, 0, -35], [-88, 0, 12], [-88, 8, 12], [-86.5, 0, 66], [-86.5, 8, 66],
                     [-35, 0, 92], [-35, 10, 92], [92, 0, -32], [90, 0, 22], [90, 8, 22],
                     [95, 0, 70], [16, 0, 92], [16, 8, 92], [52, 0, 94], [52, 8, 94],];
 
