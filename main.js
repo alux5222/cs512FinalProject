@@ -214,18 +214,50 @@ float waterHeight(vec2 p, float t) {
 
     h += centerRipple * 0.018 * centerFade * uFountain;   // no fountain, no ripples
 
+    
     // Water impact zone around the fountain
-    float impactRadius = 1.0;   // where the outer spray lands (about 6 units from the middle)
+    float impactRadius = 1.0;
 
-    float impactDistance = abs(
-        centerDistance - impactRadius
+    // Distance from the fountain center
+    float irregularity =
+        0.025 * sin(atan(p.y, p.x) * 7.0 + t * 0.8) +
+        0.015 * sin(atan(p.y, p.x) * 11.0 - t * 0.5);
+
+    float impactDistance =
+        abs(centerDistance - impactRadius - irregularity);
+
+    // Expanding circular impact waves
+    float impactWave1 = sin(
+        impactDistance * 35.0 - t * 9.0
     );
 
-    float impactRipple = sin(
-        impactDistance * 45.0 - t * 8.0
+    float impactWave2 = sin(
+        impactDistance * 55.0 - t * 12.0
     );
-    float impactFade = exp(-impactDistance * 5.0);
-    h += impactRipple * 0.012 * impactFade * uFountain;
+
+    float impactWave3 = sin(
+        impactDistance * 75.0 - t * 15.0
+    );
+
+    // Combine waves at different frequencies
+    float impactRipple =
+        impactWave1 * 0.5 +
+        impactWave2 * 0.3 +
+        impactWave3 * 0.2;
+
+    // Keep ripples concentrated around the impact zone
+    float impactFade = exp(-impactDistance * 7.0);
+
+    // Reduce wave strength toward the center and outer edges
+    float impactStrength = smoothstep(0.0, 0.25, centerDistance);
+
+    // Final impact ripple
+    h += impactRipple *
+         0.014 *
+         impactFade *
+         impactStrength *
+         uFountain;
+
     return h;
 }
 // Calculate animated water normals
@@ -399,7 +431,7 @@ void main() {
   vec3 Ka = mix(0.2, 0.45, snowCover) * baseColor;
   vec3 Kd = 0.8 * baseColor;
   vec3 Ks = vec3(0.5);
-  float shininess = 32.0;
+  float shininess = 08.0;
 
     N = normalize(TBN * n);
     vec3 L = normalize(uLightDir);
@@ -1250,7 +1282,8 @@ const SHADOW_MAP_SIZE = 4096;   // more texels = sharper, less blocky shadows
 const shadowMap = createShadowMap(SHADOW_MAP_SIZE);
 console.log("Shadow map:", shadowMap);
 const PondRadius = 15;
-const groundMesh = createMesh(createGround(150, PondRadius, 128, 40));
+const foothillsMesh = createMesh(createMountainFoothills(300, 270, 200));
+const groundMesh = createMesh(createGround(70, PondRadius, 128, 40));
 const circularPavementMesh = createMesh(createCircularPavement(PondRadius+1, PondRadius+1+8, 128, 0.2));
 const grasslandMesh = createMesh(createGround(150, PondRadius+9, 150, 60));
 const house1 = createBuilding({width:20, depth:30, wallHeight:8, wallT:0.5, floorT:0.3,
@@ -1427,6 +1460,7 @@ const objects = [
   { mesh: circularPavementMesh, texture: pavementTexture, mapping: BUMP_MAPPING, offset: [0, 0.05, 0] },
   { mesh: grasslandMesh, texture: grassTexture, mapping: BUMP_MAPPING, offset: [0, 0.05, 0] },
   { mesh: fountainDiskMesh,texture: fountainDiskTexture,mapping: BUMP_MAPPING,offset: [0, -0.2, 0]},
+  { mesh: foothillsMesh,texture: grassTexture,mapping: BUMP_MAPPING,offset: [0, 0, -155]},
   { mesh: pondMesh,texture: groundTexture,mapping: WATER_MAPPING,offset: [0, -0.1, 0] },
   { mesh: mountainMesh, texture: mountainTexture, mapping: BUMP_MAPPING, offset: [0, terrainHeight(0, -60)-2, -88] },   // mountains: z = -88 .. -58, behind the trees
   // a ring of hills all around the edge of the ground, so you never see where the ground ends
