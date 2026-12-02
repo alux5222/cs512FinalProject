@@ -1001,36 +1001,36 @@ const canvas = document.getElementById("glcanvas");
 const gl = canvas.getContext("webgl2");
 
 function compile(type, source) {
-  const shader = gl.createShader(type);
-  gl.shaderSource(shader, source);
-  gl.compileShader(shader);
-  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
-  return shader;
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
+    return shader;
 }
 const ATTRIBUTES = { aPosition: 0, aNormal: 1, aTexCoord: 2, aTangent: 3 };
 function createProgram(vsSource, fsSource) {
-  const prog = gl.createProgram();
-  gl.attachShader(prog, compile(gl.VERTEX_SHADER, vsSource));
-  gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fsSource));
-  for (const name in ATTRIBUTES) gl.bindAttribLocation(prog, ATTRIBUTES[name], name);
-  gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
-  return prog;
+    const prog = gl.createProgram();
+    gl.attachShader(prog, compile(gl.VERTEX_SHADER, vsSource));
+    gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fsSource));
+    for (const name in ATTRIBUTES) gl.bindAttribLocation(prog, ATTRIBUTES[name], name);
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+    return prog;
 }
-const program = createProgram(VERTEX_SHADER,FRAGMENT_SHADER);
-const starProgram = createProgram(STAR_VERTEX_SHADER,STAR_FRAGMENT_SHADER);
-const shadowProgram = createProgram(SHADOW_VERTEX_SHADER,SHADOW_FRAGMENT_SHADER);
-const skyProgram = createProgram(SKY_VERTEX_SHADER,SKY_FRAGMENT_SHADER);
-const duckEyeProgram = createProgram(DUCK_EYE_VERTEX_SHADER,DUCK_EYE_FRAGMENT_SHADER);
-const glassProgram = createProgram(GLASS_VERTEX_SHADER,GLASS_FRAGMENT_SHADER);
+const program = createProgram(VERTEX_SHADER, FRAGMENT_SHADER);
+const starProgram = createProgram(STAR_VERTEX_SHADER, STAR_FRAGMENT_SHADER);
+const shadowProgram = createProgram(SHADOW_VERTEX_SHADER, SHADOW_FRAGMENT_SHADER);
+const skyProgram = createProgram(SKY_VERTEX_SHADER, SKY_FRAGMENT_SHADER);
+const duckEyeProgram = createProgram(DUCK_EYE_VERTEX_SHADER, DUCK_EYE_FRAGMENT_SHADER);
+const glassProgram = createProgram(GLASS_VERTEX_SHADER, GLASS_FRAGMENT_SHADER);
 const smokeProgram = createProgram(SMOKE_VERTEX_SHADER, SMOKE_FRAGMENT_SHADER);
-const particleProgram = createProgram(PARTICLE_VERTEX_SHADER,PARTICLE_FRAGMENT_SHADER);
+const particleProgram = createProgram(PARTICLE_VERTEX_SHADER, PARTICLE_FRAGMENT_SHADER);
 const particleUniforms = {
-  uModelView: gl.getUniformLocation(particleProgram, "uModelView"),
-  uProjection: gl.getUniformLocation(particleProgram, "uProjection"),
-  uPointSize: gl.getUniformLocation(particleProgram, "uPointSize"),
-  uColor: gl.getUniformLocation(particleProgram, "uColor"),
-  uBrightness: gl.getUniformLocation(particleProgram, "uBrightness")
+    uModelView: gl.getUniformLocation(particleProgram, "uModelView"),
+    uProjection: gl.getUniformLocation(particleProgram, "uProjection"),
+    uPointSize: gl.getUniformLocation(particleProgram, "uPointSize"),
+    uColor: gl.getUniformLocation(particleProgram, "uColor"),
+    uBrightness: gl.getUniformLocation(particleProgram, "uBrightness")
 };
 
 gl.useProgram(program);
@@ -1045,10 +1045,10 @@ const uSpecular = gl.getUniformLocation(program, "uSpecular");
 const uLampPos = gl.getUniformLocation(program, "uLampPos");
 const uLampColor = gl.getUniformLocation(program, "uLampColor");
 const uLampStrength = gl.getUniformLocation(program, "uLampStrength");
-const uTime = gl.getUniformLocation(program,"uTime");
-const uWaterColor = gl.getUniformLocation(program,"uWaterColor");
-const starUniforms = {uModelView: gl.getUniformLocation(starProgram, "uModelView"),uProjection: gl.getUniformLocation(starProgram, "uProjection"),uTime: gl.getUniformLocation(starProgram, "uTime"),uVisibility: gl.getUniformLocation(starProgram, "uVisibility")};
-const shadowUniforms = {uLightSpaceMatrix: gl.getUniformLocation(shadowProgram, "uLightSpaceMatrix"),uModel: gl.getUniformLocation(shadowProgram, "uModel")};
+const uTime = gl.getUniformLocation(program, "uTime");
+const uWaterColor = gl.getUniformLocation(program, "uWaterColor");
+const starUniforms = { uModelView: gl.getUniformLocation(starProgram, "uModelView"), uProjection: gl.getUniformLocation(starProgram, "uProjection"), uTime: gl.getUniformLocation(starProgram, "uTime"), uVisibility: gl.getUniformLocation(starProgram, "uVisibility") };
+const shadowUniforms = { uLightSpaceMatrix: gl.getUniformLocation(shadowProgram, "uLightSpaceMatrix"), uModel: gl.getUniformLocation(shadowProgram, "uModel") };
 const uSnow = gl.getUniformLocation(program, "uSnow");
 const uUpDir = gl.getUniformLocation(program, "uUpDir");
 const uLeaves = gl.getUniformLocation(program, "uLeaves");
@@ -1118,7 +1118,7 @@ const smokeUniforms = {
 gl.uniform1i(gl.getUniformLocation(program, "uTexture"), 0);
 gl.uniform1f(uLightIntensity, 1.0);
 gl.uniform1f(uSpecular, 1.0);
-const fountainProgram = createProgram(FOUNTAIN_VERTEX_SHADER,FOUNTAIN_FRAGMENT_SHADER);
+const fountainProgram = createProgram(FOUNTAIN_VERTEX_SHADER, FOUNTAIN_FRAGMENT_SHADER);
 const fountainStreamProgram = createProgram(
     FOUNTAIN_STREAM_VERTEX_SHADER,
     FOUNTAIN_STREAM_FRAGMENT_SHADER
@@ -1126,10 +1126,11 @@ const fountainStreamProgram = createProgram(
 const fountainStreamUniforms = {
     uModelView: gl.getUniformLocation(fountainStreamProgram, "uModelView"),
     uProjection: gl.getUniformLocation(fountainStreamProgram, "uProjection"),
-    uTime: gl.getUniformLocation(fountainStreamProgram, "uTime" ),
+    uTime: gl.getUniformLocation(fountainStreamProgram, "uTime"),
     uStrength: gl.getUniformLocation(fountainStreamProgram, "uStrength")
 };
-const fountainUniforms = {uModelView: gl.getUniformLocation(fountainProgram, "uModelView"),
+const fountainUniforms = {
+    uModelView: gl.getUniformLocation(fountainProgram, "uModelView"),
     uProjection: gl.getUniformLocation(fountainProgram, "uProjection"),
     uTime: gl.getUniformLocation(fountainProgram, "uTime"),
     uStrength: gl.getUniformLocation(fountainProgram, "uStrength")
@@ -1143,30 +1144,30 @@ function createFountainParticles(count = 300) {
     gl.bindVertexArray(vao);
     const buffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    gl.bufferData(gl.ARRAY_BUFFER,particles,gl.STATIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, particles, gl.STATIC_DRAW);
     const location = gl.getAttribLocation(fountainProgram, "aParticleID");
     gl.vertexAttribPointer(location, 1, gl.FLOAT, false, 0, 0);
     gl.enableVertexAttribArray(location);
     gl.bindVertexArray(null);
-    return {vao,count};
+    return { vao, count };
 }
 const fountainParticles = createFountainParticles(800);
 function bindAttribute(name, data, size) {
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-  gl.vertexAttribPointer(ATTRIBUTES[name], size, gl.FLOAT, false, 0, 0);
-  gl.enableVertexAttribArray(ATTRIBUTES[name]);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    gl.vertexAttribPointer(ATTRIBUTES[name], size, gl.FLOAT, false, 0, 0);
+    gl.enableVertexAttribArray(ATTRIBUTES[name]);
 }
 function createMesh({ positions, normals, tangents, texCoords, indices }) {
-  const vao = gl.createVertexArray();
-  gl.bindVertexArray(vao);
-  bindAttribute("aPosition", positions, 3);
-  bindAttribute("aNormal", normals, 3);
-  bindAttribute("aTangent", tangents, 3);
-  bindAttribute("aTexCoord", texCoords, 2);
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
-  return { vao, count: indices.length };
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    bindAttribute("aPosition", positions, 3);
+    bindAttribute("aNormal", normals, 3);
+    bindAttribute("aTangent", tangents, 3);
+    bindAttribute("aTexCoord", texCoords, 2);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
+    return { vao, count: indices.length };
 }
 
 function createStarMesh(starData) {
@@ -1176,21 +1177,21 @@ function createStarMesh(starData) {
         const location = gl.getAttribLocation(starProgram, name);
         const buffer = gl.createBuffer();
         gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-        gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
-        gl.vertexAttribPointer(location,size,gl.FLOAT,false,0,0);
+        gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+        gl.vertexAttribPointer(location, size, gl.FLOAT, false, 0, 0);
         gl.enableVertexAttribArray(location);
     }
     bind("aPosition", starData.positions, 3);
     bind("aSize", starData.sizes, 1);
     bind("aPhase", starData.phases, 1);
     gl.bindVertexArray(null);
-    return {vao: vao,count: starData.count};
+    return { vao: vao, count: starData.count };
 }
 function createShadowMap(size) {
     const framebuffer = gl.createFramebuffer();
     const depthTexture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, depthTexture);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24,size, size, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, size, size, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
     // LINEAR + compare mode: the GPU compares 4 neighbouring depths and blends the results,
     // so shadow edges are smooth instead of blocky squares
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -1200,7 +1201,7 @@ function createShadowMap(size) {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D, depthTexture, 0);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depthTexture, 0);
     gl.drawBuffers([gl.NONE]);
     gl.readBuffer(gl.NONE);
     if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
@@ -1214,12 +1215,12 @@ function loadAnimatedTexture(url) {
     const texture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, texture);
     // Temporary pixel until the video is ready
-    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([0, 100, 200, 255]));
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 100, 200, 255]));
     // Texture parameters
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     // Create the video
     const video = document.createElement("video");
     video.crossOrigin = "anonymous";
@@ -1230,7 +1231,7 @@ function loadAnimatedTexture(url) {
     video.playsInline = true;
     video.playbackRate = 0.45;
     video.play().catch(console.warn);
-    return {texture: texture,video: video,lastTime: -1};
+    return { texture: texture, video: video, lastTime: -1 };
 }
 function updateAnimatedTexture(animatedTexture) {
     const { texture, video } = animatedTexture;
@@ -1243,7 +1244,7 @@ function updateAnimatedTexture(animatedTexture) {
     }
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,video);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
     animatedTexture.lastTime = video.currentTime;
 }
 const SHADOW_MAP_SIZE = 4096;   // more texels = sharper, less blocky shadows
@@ -1251,52 +1252,62 @@ const shadowMap = createShadowMap(SHADOW_MAP_SIZE);
 console.log("Shadow map:", shadowMap);
 const PondRadius = 15;
 const groundMesh = createMesh(createGround(150, PondRadius, 128, 40));
-const circularPavementMesh = createMesh(createCircularPavement(PondRadius+1, PondRadius+1+8, 128, 0.2));
-const grasslandMesh = createMesh(createGround(150, PondRadius+9, 150, 60));
-const house1 = createBuilding({width:20, depth:30, wallHeight:8, wallT:0.5, floorT:0.3,
-    roofT:0.4, overhang:1, windowsFront:1, windowsBack:1, windowsLeft:1, windowsRight:1, windowW:10, windowH:5, sillH:1, uvScale:0.2,
-    chimneys:[{x:5, z:-10, w:2, d:2, h:3},]});
-const house2 = createBuilding({width:30, depth:40, wallHeight:8, wallT:0.5, floorT:0.3,
-    roofT:0.4, overhang:0, windowsFront:1, windowsBack:1, windowsLeft:2, windowsRight:2, windowW:10, windowH:4, sillH:1, uvScale:0.2,
-    chimneys:[]});
-const house3 = createBuilding({width:40, depth:40, wallHeight:12, wallT:0.5, floorT:0.3,
-    roofT:0.4, overhang:0, windowsFront:2, windowsBack:2, windowsLeft:2, windowsRight:2, windowW:8, windowH:10, sillH:1.2, uvScale:0.2,
-    chimneys:[]});
-const house4 = createBuilding({width:25, depth:50, wallHeight:8, wallT:0.5, floorT:0.3,
-    roofT:0.4, overhang:0, windowsFront:1, windowsBack:1, windowsLeft:3, windowsRight:3, windowW:5.5, windowH:5.5, sillH:1.2, uvScale:0.2,
-    chimneys:[]});
-const house5 = createBuilding({width:50, depth:25, wallHeight:12, wallT:0.5, floorT:0.3,
-    roofT:0.4, overhang:1, windowsFront:1, windowsBack:1, windowsLeft:1, windowsRight:1, windowW:20, windowH:10, sillH:1.2, uvScale:0.2,
-    chimneys:[]});
+const circularPavementMesh = createMesh(createCircularPavement(PondRadius + 1, PondRadius + 1 + 8, 128, 0.2));
+const grasslandMesh = createMesh(createGround(150, PondRadius + 9, 150, 60));
+const house1 = createBuilding({
+    width: 20, depth: 30, wallHeight: 8, wallT: 0.5, floorT: 0.3,
+    roofT: 0.4, overhang: 1, windowsFront: 1, windowsBack: 1, windowsLeft: 1, windowsRight: 1, windowW: 10, windowH: 5, sillH: 1, uvScale: 0.2,
+    chimneys: [{ x: 5, z: -10, w: 2, d: 2, h: 3 },]
+});
+const house2 = createBuilding({
+    width: 30, depth: 40, wallHeight: 8, wallT: 0.5, floorT: 0.3,
+    roofT: 0.4, overhang: 0, windowsFront: 1, windowsBack: 1, windowsLeft: 2, windowsRight: 2, windowW: 10, windowH: 4, sillH: 1, uvScale: 0.2,
+    chimneys: []
+});
+const house3 = createBuilding({
+    width: 40, depth: 40, wallHeight: 12, wallT: 0.5, floorT: 0.3,
+    roofT: 0.4, overhang: 0, windowsFront: 2, windowsBack: 2, windowsLeft: 2, windowsRight: 2, windowW: 8, windowH: 10, sillH: 1.2, uvScale: 0.2,
+    chimneys: []
+});
+const house4 = createBuilding({
+    width: 25, depth: 50, wallHeight: 8, wallT: 0.5, floorT: 0.3,
+    roofT: 0.4, overhang: 0, windowsFront: 1, windowsBack: 1, windowsLeft: 3, windowsRight: 3, windowW: 5.5, windowH: 5.5, sillH: 1.2, uvScale: 0.2,
+    chimneys: []
+});
+const house5 = createBuilding({
+    width: 50, depth: 25, wallHeight: 12, wallT: 0.5, floorT: 0.3,
+    roofT: 0.4, overhang: 1, windowsFront: 1, windowsBack: 1, windowsLeft: 1, windowsRight: 1, windowW: 20, windowH: 10, sillH: 1.2, uvScale: 0.2,
+    chimneys: []
+});
 
 const houseMeshes = new Set();
 
 const pondMesh = createMesh(createPond(128, PondRadius, PondRadius));
-const pondRocksMesh = createMesh(createPondRocks(PondRadius-0.5, PondRadius-0.5, 200));
+const pondRocksMesh = createMesh(createPondRocks(PondRadius - 0.5, PondRadius - 0.5, 200));
 const mountainMesh = createMesh(createMountain(300, 30, 220));
 const hillRingMesh = createMesh(createHillRing(146, 175, 260, 256, 40));   // starts inside the ground edge (150)
-const sunMesh = createMesh(createSphere(100,23.5));
-const moonMesh = createMesh(createSphere(100,23.5));
+const sunMesh = createMesh(createSphere(100, 23.5));
+const moonMesh = createMesh(createSphere(100, 23.5));
 const starMesh = createStarMesh(createStars(2500, 700));
 const skyMesh = createMesh(createSphere(64, 900));
 const benchMesh = createMesh(createCube());
-const duckFoodMesh = createMesh(createSphere(6,1.0));
-const fountainDiskMesh = createMesh(createDisk(PondRadius,128));
+const duckFoodMesh = createMesh(createSphere(6, 1.0));
+const fountainDiskMesh = createMesh(createDisk(PondRadius, 128));
 const fountainCylinderMesh = createMesh(createCylinder(64));
 function loadTexture(url) {
-  const texture = gl.createTexture();
-  gl.bindTexture(gl.TEXTURE_2D, texture);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([128, 128, 255, 255]));
-  const image = new Image();
-  image.onload = () => {
+    const texture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);  // images start at the top row, texture coordinates at the bottom
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
-    gl.generateMipmap(gl.TEXTURE_2D);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-  };
-  image.src = url;
-  return texture;
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([128, 128, 255, 255]));
+    const image = new Image();
+    image.onload = () => {
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);  // images start at the top row, texture coordinates at the bottom
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    };
+    image.src = url;
+    return texture;
 }
 let duckFoodPieces = [];
 let duckFoodGroups = [];
@@ -1316,7 +1327,7 @@ const duckFoodPart = {
 };
 function createDuckFood(position) {
 
-        const group = {
+    const group = {
         id: nextFoodId++,
         x: position.x,
         y: position.y,
@@ -1347,7 +1358,7 @@ function createDuckFood(position) {
         });
 
     }
-        // Only register groups that contain food
+    // Only register groups that contain food
     if (duckFoodPieces.some(food => food.groupId === group.id)) {
         duckFoodGroups.push(group);
     }
@@ -1402,25 +1413,25 @@ let isDaytime = true;
 // the mountains start at z = -58; the hills around everything start about 146 from the middle):
 //   west row (left, x < -72), back row (z > 70), east row (right, x > 70). Same houses and order as before.
 const HOUSE_OFFSET = [[-65, 0, -35], [-88, 0, 12], [-88, 8, 12], [-86.5, 0, 66], [-86.5, 8, 66],
-                    [-35, 0, 92], [-35, 10, 92], [92, 0, -32], [90, 0, 22], [90, 8, 22],
-                    [95, 0, 70], [16, 0, 92], [16, 8, 92], [52, 0, 94], [52, 8, 94],];
+[-35, 0, 92], [-35, 10, 92], [92, 0, -32], [90, 0, 22], [90, 8, 22],
+[95, 0, 70], [16, 0, 92], [16, 8, 92], [52, 0, 94], [52, 8, 94],];
 
-const buildings =[
-    {house: house1, offset: HOUSE_OFFSET[0]},
-    {house: house2, offset: HOUSE_OFFSET[1]},
-    {house: house2, offset: HOUSE_OFFSET[2]},
-    {house: house4, offset: HOUSE_OFFSET[3]},
-    {house: house4, offset: HOUSE_OFFSET[4]},
-    {house: house3, offset: HOUSE_OFFSET[5]},
-    {house: house3, offset: HOUSE_OFFSET[6]},
-    {house: house3, offset: HOUSE_OFFSET[7]},
-    {house: house4, offset: HOUSE_OFFSET[8]},
-    {house: house4, offset: HOUSE_OFFSET[9]},
-    {house: house5, offset: HOUSE_OFFSET[10]},
-    {house: house2, offset: HOUSE_OFFSET[11]},
-    {house: house2, offset: HOUSE_OFFSET[12]},
-    {house: house4, offset: HOUSE_OFFSET[13]},
-    {house: house4, offset: HOUSE_OFFSET[14]},
+const buildings = [
+    { house: house1, offset: HOUSE_OFFSET[0] },
+    { house: house2, offset: HOUSE_OFFSET[1] },
+    { house: house2, offset: HOUSE_OFFSET[2] },
+    { house: house4, offset: HOUSE_OFFSET[3] },
+    { house: house4, offset: HOUSE_OFFSET[4] },
+    { house: house3, offset: HOUSE_OFFSET[5] },
+    { house: house3, offset: HOUSE_OFFSET[6] },
+    { house: house3, offset: HOUSE_OFFSET[7] },
+    { house: house4, offset: HOUSE_OFFSET[8] },
+    { house: house4, offset: HOUSE_OFFSET[9] },
+    { house: house5, offset: HOUSE_OFFSET[10] },
+    { house: house2, offset: HOUSE_OFFSET[11] },
+    { house: house2, offset: HOUSE_OFFSET[12] },
+    { house: house4, offset: HOUSE_OFFSET[13] },
+    { house: house4, offset: HOUSE_OFFSET[14] },
 ];
 
 const benchParts = {
@@ -1440,23 +1451,22 @@ const benchParts = {
 };
 
 const objects = [
-  { mesh: groundMesh, texture: groundTexture, mapping: BUMP_MAPPING, offset: [0, 0, 0] },
-  { mesh: circularPavementMesh, texture: pavementTexture, mapping: BUMP_MAPPING, offset: [0, 0.05, 0] },
-  { mesh: grasslandMesh, texture: grassTexture, mapping: BUMP_MAPPING, offset: [0, 0.05, 0] },
-  { mesh: fountainDiskMesh,texture: fountainDiskTexture,mapping: BUMP_MAPPING,offset: [0, -0.2, 0]},
-  { mesh: pondMesh,texture: groundTexture,mapping: WATER_MAPPING,offset: [0, -0.1, 0] },
-  { mesh: mountainMesh, texture: mountainTexture, mapping: BUMP_MAPPING, offset: [0, terrainHeight(0, -60)-2, -88] },   // mountains: z = -88 .. -58, behind the trees
-  // a ring of hills all around the edge of the ground, so you never see where the ground ends
-  { mesh: hillRingMesh, texture: mountainTexture, mapping: BUMP_MAPPING, offset: [0, 0, 0] },
-  { mesh: fountainCylinderMesh,texture: groundTexture,mapping: 2,offset: [0, 0, 0]},
-  { mesh: pondRocksMesh,texture: groundTexture,mapping: 2,offset: [0, 0, 0]},
-  { mesh: sunMesh, texture: sunTexture.texture, animatedTexture: sunTexture, mapping: EMISSIVE_MAPPING, offset: sunPosition },
-  { mesh: moonMesh, texture: moonTexture, mapping: EMISSIVE_MAPPING, offset: moonPosition }
+    { mesh: groundMesh, texture: groundTexture, mapping: BUMP_MAPPING, offset: [0, 0, 0] },
+    { mesh: circularPavementMesh, texture: pavementTexture, mapping: BUMP_MAPPING, offset: [0, 0.05, 0] },
+    { mesh: grasslandMesh, texture: grassTexture, mapping: BUMP_MAPPING, offset: [0, 0.05, 0] },
+    { mesh: fountainDiskMesh, texture: fountainDiskTexture, mapping: BUMP_MAPPING, offset: [0, -0.2, 0] },
+    { mesh: pondMesh, texture: groundTexture, mapping: WATER_MAPPING, offset: [0, -0.1, 0] },
+    { mesh: mountainMesh, texture: mountainTexture, mapping: BUMP_MAPPING, offset: [0, terrainHeight(0, -60) - 2, -88] },   // mountains: z = -88 .. -58, behind the trees
+    // a ring of hills all around the edge of the ground, so you never see where the ground ends
+    { mesh: hillRingMesh, texture: mountainTexture, mapping: BUMP_MAPPING, offset: [0, 0, 0] },
+    { mesh: fountainCylinderMesh, texture: groundTexture, mapping: 2, offset: [0, 0, 0] },
+    { mesh: pondRocksMesh, texture: groundTexture, mapping: 2, offset: [0, 0, 0] },
+    { mesh: sunMesh, texture: sunTexture.texture, animatedTexture: sunTexture, mapping: EMISSIVE_MAPPING, offset: sunPosition },
+    { mesh: moonMesh, texture: moonTexture, mapping: EMISSIVE_MAPPING, offset: moonPosition }
 ];
 const glassObjects = [];
 
-for(const building of buildings)
-{
+for (const building of buildings) {
     const wallMesh = createMesh(building.house.walls);
     const floorMesh = createMesh(building.house.floor);
     const roofMesh = createMesh(building.house.roof);
@@ -1475,38 +1485,32 @@ for(const building of buildings)
     let roofTexture;
     let floorTexture;
 
-    if(building.house.width == 20 && building.house.depth == 30)
-    {
+    if (building.house.width == 20 && building.house.depth == 30) {
         wallTexture = loadTexture("images/wall.webp");
         roofTexture = loadTexture("images/roof.avif");
         floorTexture = loadTexture("images/floor.avif");
     }
-    else if(building.house.width == 30 && building.house.depth == 40)
-    {
+    else if (building.house.width == 30 && building.house.depth == 40) {
         wallTexture = loadTexture("images/wall_2.avif");
         roofTexture = loadTexture("images/roof_2.jfif");
         floorTexture = loadTexture("images/floor_2.jfif");
     }
-    else if(building.house.width == 40 && building.house.depth == 40)
-    {
+    else if (building.house.width == 40 && building.house.depth == 40) {
         wallTexture = loadTexture("images/wall_5.webp");
         roofTexture = loadTexture("images/roof_5.jfif");
         floorTexture = loadTexture("images/floor_5.jfif");
     }
-    else if(building.house.width == 25 && building.house.depth == 50)
-    {
+    else if (building.house.width == 25 && building.house.depth == 50) {
         wallTexture = loadTexture("images/wall_4.jpg");
         roofTexture = loadTexture("images/roof_4.jfif");
         floorTexture = loadTexture("images/floor_4.jfif");
     }
-    else if(building.house.width == 50 && building.house.depth == 25)
-    {
+    else if (building.house.width == 50 && building.house.depth == 25) {
         wallTexture = loadTexture("images/wall_3.jfif");
         roofTexture = loadTexture("images/roof_3.jfif");
         floorTexture = loadTexture("images/floor_3.jfif");
     }
-    else
-    {
+    else {
         wallTexture = loadTexture("images/wall.webp");
         roofTexture = loadTexture("images/roof.avif");
         floorTexture = loadTexture("images/floor.avif");
@@ -1517,8 +1521,8 @@ for(const building of buildings)
     objects.push({ mesh: roofMesh, texture: roofTexture, mapping: BUMP_MAPPING, offset: OFFSET });
     objects.push({ mesh: chimneyMesh, texture: wallTexture, mapping: BUMP_MAPPING, offset: OFFSET });
     objects.push({ mesh: flueMesh, texture: flueTexture, mapping: BUMP_MAPPING, offset: OFFSET });
-    
-    glassObjects.push({mesh: glassMesh, offset: OFFSET});
+
+    glassObjects.push({ mesh: glassMesh, offset: OFFSET });
 }
 // ---------- Tree parts (trees.js builds the trees and street lights out of these) ----------
 const TREE_COLOR = 2, GLOW_COLOR = 4, ASPEN_LEAVES = 5, ASPEN_BARK = 6;
@@ -1529,18 +1533,18 @@ const aspenBarkTexture = loadTexture("images/aspen_bark.jpg");
 const firBarkTexture = loadTexture("images/fir_bark.jpg");
 
 const treeParts = {
-  aspenTrunk:  { mesh: branchMesh, texture: aspenBarkTexture, mapping: ASPEN_BARK,   color: [1, 1, 1] },
-  aspenBranch: { mesh: branchMesh, texture: aspenBarkTexture, mapping: ASPEN_BARK,   color: [1, 1, 1] },
-  // three different leaf crowns (random leaves), so the aspens don't all look the same
-  aspenCrowns: [
-    { mesh: createMesh(createLeafCluster(750, 1.3, 2.3, 1.3)), texture: aspenBarkTexture, mapping: ASPEN_LEAVES, color: [1, 1, 1] },
-    { mesh: createMesh(createLeafCluster(750, 1.3, 2.3, 1.3)), texture: aspenBarkTexture, mapping: ASPEN_LEAVES, color: [1, 1, 1] },
-    { mesh: createMesh(createLeafCluster(750, 1.3, 2.3, 1.3)), texture: aspenBarkTexture, mapping: ASPEN_LEAVES, color: [1, 1, 1] }
-  ],
-  firTrunk:    { mesh: branchMesh, texture: firBarkTexture,   mapping: BUMP_MAPPING, color: [1, 1, 1] },
-  firNeedles:  { mesh: coneMesh,   texture: firBarkTexture,   mapping: TREE_COLOR,   color: [0.12, 0.30, 0.16] },
-  lampPole:    { mesh: branchMesh, texture: firBarkTexture,   mapping: TREE_COLOR,   color: [0.15, 0.20, 0.17] },
-  lampGlow:    { mesh: ballMesh,   texture: firBarkTexture,   mapping: GLOW_COLOR,   color: [1.0, 0.97, 0.85] }
+    aspenTrunk: { mesh: branchMesh, texture: aspenBarkTexture, mapping: ASPEN_BARK, color: [1, 1, 1] },
+    aspenBranch: { mesh: branchMesh, texture: aspenBarkTexture, mapping: ASPEN_BARK, color: [1, 1, 1] },
+    // three different leaf crowns (random leaves), so the aspens don't all look the same
+    aspenCrowns: [
+        { mesh: createMesh(createLeafCluster(750, 1.3, 2.3, 1.3)), texture: aspenBarkTexture, mapping: ASPEN_LEAVES, color: [1, 1, 1] },
+        { mesh: createMesh(createLeafCluster(750, 1.3, 2.3, 1.3)), texture: aspenBarkTexture, mapping: ASPEN_LEAVES, color: [1, 1, 1] },
+        { mesh: createMesh(createLeafCluster(750, 1.3, 2.3, 1.3)), texture: aspenBarkTexture, mapping: ASPEN_LEAVES, color: [1, 1, 1] }
+    ],
+    firTrunk: { mesh: branchMesh, texture: firBarkTexture, mapping: BUMP_MAPPING, color: [1, 1, 1] },
+    firNeedles: { mesh: coneMesh, texture: firBarkTexture, mapping: TREE_COLOR, color: [0.12, 0.30, 0.16] },
+    lampPole: { mesh: branchMesh, texture: firBarkTexture, mapping: TREE_COLOR, color: [0.15, 0.20, 0.17] },
+    lampGlow: { mesh: ballMesh, texture: firBarkTexture, mapping: GLOW_COLOR, color: [1.0, 0.97, 0.85] }
 };
 
 const forest = createForest();
@@ -1550,10 +1554,10 @@ const benches = createBenches();
 // ---------- Spring flowers (white daisies like the spring icon, see trees.js) ----------
 const dandelions = createDandelions(250, forest);
 const flowerParts = {
-  stem:  { mesh: branchMesh, texture: firBarkTexture, mapping: TREE_COLOR, color: [0.20, 0.42, 0.12] },
-  leaf:  { mesh: ballMesh,   texture: firBarkTexture, mapping: TREE_COLOR, color: [0.42, 0.68, 0.30] },  // icon green
-  head:  { mesh: ballMesh,   texture: firBarkTexture, mapping: TREE_COLOR, color: [0.96, 0.72, 0.20] },  // icon yellow
-  petal: { mesh: ballMesh,   texture: firBarkTexture, mapping: TREE_COLOR, color: [0.97, 0.97, 0.95] }   // white
+    stem: { mesh: branchMesh, texture: firBarkTexture, mapping: TREE_COLOR, color: [0.20, 0.42, 0.12] },
+    leaf: { mesh: ballMesh, texture: firBarkTexture, mapping: TREE_COLOR, color: [0.42, 0.68, 0.30] },  // icon green
+    head: { mesh: ballMesh, texture: firBarkTexture, mapping: TREE_COLOR, color: [0.96, 0.72, 0.20] },  // icon yellow
+    petal: { mesh: ballMesh, texture: firBarkTexture, mapping: TREE_COLOR, color: [0.97, 0.97, 0.95] }   // white
 };
 
 // ---------- Shoe parts (walking mode, see player.js) ----------
@@ -1561,12 +1565,12 @@ const SHOE = 12, SHOE_LOGO = 13;
 const cubeMesh = createMesh(createCube());
 const loboTexture = loadTexture("images/lobo.png");
 const shoeParts = {
-  sole:  { mesh: cubeMesh, texture: loboTexture, mapping: SHOE,      color: [0.92, 0.92, 0.90] },   // white
-  upper: { mesh: cubeMesh, texture: loboTexture, mapping: SHOE,      color: [0.73, 0.05, 0.18] },   // Lobo cherry red
-  toe:   { mesh: ballMesh, texture: loboTexture, mapping: SHOE,      color: [0.73, 0.05, 0.18] },
-  heel:  { mesh: cubeMesh, texture: loboTexture, mapping: SHOE,      color: [0.62, 0.63, 0.64] },   // silver
-  lace:  { mesh: cubeMesh, texture: loboTexture, mapping: SHOE,      color: [0.95, 0.95, 0.95] },
-  logo:  { mesh: createMesh(createDecal()), texture: loboTexture, mapping: SHOE_LOGO, color: [1, 1, 1] }
+    sole: { mesh: cubeMesh, texture: loboTexture, mapping: SHOE, color: [0.92, 0.92, 0.90] },   // white
+    upper: { mesh: cubeMesh, texture: loboTexture, mapping: SHOE, color: [0.73, 0.05, 0.18] },   // Lobo cherry red
+    toe: { mesh: ballMesh, texture: loboTexture, mapping: SHOE, color: [0.73, 0.05, 0.18] },
+    heel: { mesh: cubeMesh, texture: loboTexture, mapping: SHOE, color: [0.62, 0.63, 0.64] },   // silver
+    lace: { mesh: cubeMesh, texture: loboTexture, mapping: SHOE, color: [0.95, 0.95, 0.95] },
+    logo: { mesh: createMesh(createDecal()), texture: loboTexture, mapping: SHOE_LOGO, color: [1, 1, 1] }
 };
 
 // Street lamp light (the bulb sits 3.45 up the lamp, see drawLamp in trees.js)
@@ -1575,61 +1579,61 @@ const LAMP_LIGHT_COLOR = [1.6, 1.25, 0.8];   // warm yellow, a bit strong so the
 
 // Lamps turn on as the sun gets low, and stay on all night
 function getLampStrength() {
-  if (!isDaytime) return 1.0;
-  return Math.min(1.0, Math.max(0.0, 1.0 - getDaylight() * 4));   // fades in at sunset, out at sunrise
+    if (!isDaytime) return 1.0;
+    return Math.min(1.0, Math.max(0.0, 1.0 - getDaylight() * 4));   // fades in at sunset, out at sunrise
 }
 
 // Send the lamp positions (in camera space) and brightness to the shader
 function updateLamps() {
-  const strength = getLampStrength();
-  const toCamera = multiply(view, rotation);
-  const positions = [];
-  for (let i = 0; i < lamps.length; i++) {
-    const p = transformPoint(toCamera, [lamps[i].x, lamps[i].y + LAMP_BULB_HEIGHT, lamps[i].z]);
-    positions.push(p[0], p[1], p[2]);
-  }
-  gl.uniform3fv(uLampPos, new Float32Array(positions));
-  gl.uniform3fv(uLampColor, LAMP_LIGHT_COLOR);
-  gl.uniform1f(uLampStrength, strength);
+    const strength = getLampStrength();
+    const toCamera = multiply(view, rotation);
+    const positions = [];
+    for (let i = 0; i < lamps.length; i++) {
+        const p = transformPoint(toCamera, [lamps[i].x, lamps[i].y + LAMP_BULB_HEIGHT, lamps[i].z]);
+        positions.push(p[0], p[1], p[2]);
+    }
+    gl.uniform3fv(uLampPos, new Float32Array(positions));
+    gl.uniform3fv(uLampColor, LAMP_LIGHT_COLOR);
+    gl.uniform1f(uLampStrength, strength);
 
-  // the bulbs: plain grey glass by day, glowing warm at night
-  treeParts.lampGlow.color = [0.55 + 0.45 * strength, 0.55 + 0.42 * strength, 0.55 + 0.3 * strength];
+    // the bulbs: plain grey glass by day, glowing warm at night
+    treeParts.lampGlow.color = [0.55 + 0.45 * strength, 0.55 + 0.42 * strength, 0.55 + 0.3 * strength];
 }
 
 // ---------- Particle systems (particles.js moves the particles, main.js draws them) ----------
 // Each system gets one buffer that is refilled every frame with the new positions.
 function createParticleMesh(system) {
-  system.vao = gl.createVertexArray();
-  gl.bindVertexArray(system.vao);
-  system.buffer = gl.createBuffer();
-  gl.bindBuffer(gl.ARRAY_BUFFER, system.buffer);
-  gl.bufferData(gl.ARRAY_BUFFER, system.positions, gl.DYNAMIC_DRAW);   // DYNAMIC: it changes every frame
-  gl.vertexAttribPointer(ATTRIBUTES.aPosition, 3, gl.FLOAT, false, 0, 0);
-  gl.enableVertexAttribArray(ATTRIBUTES.aPosition);
-  gl.bindVertexArray(null);
+    system.vao = gl.createVertexArray();
+    gl.bindVertexArray(system.vao);
+    system.buffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, system.buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, system.positions, gl.DYNAMIC_DRAW);   // DYNAMIC: it changes every frame
+    gl.vertexAttribPointer(ATTRIBUTES.aPosition, 3, gl.FLOAT, false, 0, 0);
+    gl.enableVertexAttribArray(ATTRIBUTES.aPosition);
+    gl.bindVertexArray(null);
 }
 
 // Draw any particle system (snow, fountain, ...) as soft round points
 function drawParticles(system) {
-  gl.useProgram(particleProgram);
-  gl.uniformMatrix4fv(particleUniforms.uModelView, false, multiply(view, rotation));   // particles are in world space, like the trees
-  gl.uniformMatrix4fv(particleUniforms.uProjection, false, projection);
-  gl.uniform1f(particleUniforms.uPointSize, system.size * canvas.height / (2 * Math.tan(Math.PI / 8)));
-  gl.uniform3fv(particleUniforms.uColor, system.color);
-  gl.uniform1f(particleUniforms.uBrightness, 0.5 + 0.5 * getDaylight());   // darker at night
-  // send the new positions to the GPU
-  gl.bindVertexArray(system.vao);
-  gl.bindBuffer(gl.ARRAY_BUFFER, system.buffer);
-  gl.bufferSubData(gl.ARRAY_BUFFER, 0, system.positions);
-  // see-through points: blend, and don't write depth so they don't block each other
-  gl.enable(gl.BLEND);
-  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-  gl.depthMask(false);
-  gl.drawArrays(gl.POINTS, 0, system.count);
-  gl.depthMask(true);
-  gl.disable(gl.BLEND);
-  gl.bindVertexArray(null);
-  gl.useProgram(program);
+    gl.useProgram(particleProgram);
+    gl.uniformMatrix4fv(particleUniforms.uModelView, false, multiply(view, rotation));   // particles are in world space, like the trees
+    gl.uniformMatrix4fv(particleUniforms.uProjection, false, projection);
+    gl.uniform1f(particleUniforms.uPointSize, system.size * canvas.height / (2 * Math.tan(Math.PI / 8)));
+    gl.uniform3fv(particleUniforms.uColor, system.color);
+    gl.uniform1f(particleUniforms.uBrightness, 0.5 + 0.5 * getDaylight());   // darker at night
+    // send the new positions to the GPU
+    gl.bindVertexArray(system.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, system.buffer);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, system.positions);
+    // see-through points: blend, and don't write depth so they don't block each other
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    gl.drawArrays(gl.POINTS, 0, system.count);
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+    gl.bindVertexArray(null);
+    gl.useProgram(program);
 }
 const snow = createSnow(16000);   // bigger area (out to the houses), so more flakes
 createParticleMesh(snow);
@@ -1642,19 +1646,19 @@ let leafDropCount = 0;               // leaves waiting to be dropped (a fraction
 
 // `lost` = how much of leafAmount the trees lost this frame
 function dropFallingLeaves(lost) {
-  if (lost <= 0) return;
-  leafDropCount += lost * LEAVES_SHOWN_FALLING;
-  const aspens = forest.filter(t => t.type === "aspen");
-  while (leafDropCount >= 1) {
-    leafDropCount -= 1;
-    // a random spot inside the leaf crown of a random aspen (the crown sits 4 up the tree, see drawAspen)
-    const t = aspens[Math.floor(Math.random() * aspens.length)];
-    const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random());
-    dropLeaf(fallingLeaves,
-             t.x + Math.cos(a) * r * 1.3 * t.size,
-             (4.0 + (Math.random() * 2 - 1) * 2.0) * t.size,
-             t.z + Math.sin(a) * r * 1.3 * t.size);
-  }
+    if (lost <= 0) return;
+    leafDropCount += lost * LEAVES_SHOWN_FALLING;
+    const aspens = forest.filter(t => t.type === "aspen");
+    while (leafDropCount >= 1) {
+        leafDropCount -= 1;
+        // a random spot inside the leaf crown of a random aspen (the crown sits 4 up the tree, see drawAspen)
+        const t = aspens[Math.floor(Math.random() * aspens.length)];
+        const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random());
+        dropLeaf(fallingLeaves,
+            t.x + Math.cos(a) * r * 1.3 * t.size,
+            (4.0 + (Math.random() * 2 - 1) * 2.0) * t.size,
+            t.z + Math.sin(a) * r * 1.3 * t.size);
+    }
 }
 // ---------- Seasons: buttons in the top right corner (see index.html) ----------
 let snowing = false;   // summer is the default: no snow
@@ -1674,9 +1678,11 @@ const FOUNTAIN_FADE_SECONDS = 3; // the fountain winds down / starts up over thi
 // The house roof keeps snow out (the house is at x = -80, z = -45, see objects;
 // 20 wide + 1 overhang each side, 40 deep + 1 overhang, roof from y = 12.3 to 12.7)
 // (house 1: 20 wide + 1 overhang each side, 30 deep + 1 overhang, roof from y = 10.3 to 10.7)
-const HOUSE_SHELTER = { x0: HOUSE_OFFSET[0][0] - 11, x1: HOUSE_OFFSET[0][0] + 11,
-                        z0: HOUSE_OFFSET[0][2] - 16, z1: HOUSE_OFFSET[0][2] + 16,
-                        roofBottom: 0.3 + 10, roofTop: 0.3 + 10 + 0.4 };
+const HOUSE_SHELTER = {
+    x0: HOUSE_OFFSET[0][0] - 11, x1: HOUSE_OFFSET[0][0] + 11,
+    z0: HOUSE_OFFSET[0][2] - 16, z1: HOUSE_OFFSET[0][2] + 16,
+    roofBottom: 0.3 + 10, roofTop: 0.3 + 10 + 0.4
+};
 
 const SNOW_BUILD_SECONDS = 40;   // winter: seconds for the snow to fully build up
 const SNOW_MELT_SECONDS = 20;    // summer: seconds for it to melt away
@@ -1689,14 +1695,14 @@ const WITHER_SECONDS = 8;        // fall / winter: seconds for the flowers to di
 
 const SEASONS = ["spring", "summer", "fall", "winter"];
 function setSeason(name) {
-  season = name;
-  snowing = (season === "winter");
-  // the button of the season that is on gets the "active" style (blue border)
-  for (const s of SEASONS) document.getElementById(s + "Btn").classList.toggle("active", s === season);
-  if(snowing)
-    sendDucksToShelter();
-  else
-    duckRelease();
+    season = name;
+    snowing = (season === "winter");
+    // the button of the season that is on gets the "active" style (blue border)
+    for (const s of SEASONS) document.getElementById(s + "Btn").classList.toggle("active", s === season);
+    if (snowing)
+        sendDucksToShelter();
+    else
+        duckRelease();
 }
 for (const s of SEASONS) document.getElementById(s + "Btn").addEventListener("click", () => setSeason(s));
 
@@ -1708,14 +1714,14 @@ for (const s of SEASONS) document.getElementById(s + "Btn").addEventListener("cl
 const CYCLE = DAY_DURATION + NIGHT_DURATION;
 
 function cycleToHours(c) {
-  c = c % CYCLE;
-  if (c < DAY_DURATION) return 6 + 12 * c / DAY_DURATION;
-  return (18 + 12 * (c - DAY_DURATION) / NIGHT_DURATION) % 24;
+    c = c % CYCLE;
+    if (c < DAY_DURATION) return 6 + 12 * c / DAY_DURATION;
+    return (18 + 12 * (c - DAY_DURATION) / NIGHT_DURATION) % 24;
 }
 function hoursToCycle(hours) {
-  const sinceSunrise = ((hours - 6) % 24 + 24) % 24;        // 0..24 hours after 6:00
-  if (sinceSunrise < 12) return sinceSunrise / 12 * DAY_DURATION;
-  return DAY_DURATION + (sinceSunrise - 12) / 12 * NIGHT_DURATION;
+    const sinceSunrise = ((hours - 6) % 24 + 24) % 24;        // 0..24 hours after 6:00
+    if (sinceSunrise < 12) return sinceSunrise / 12 * DAY_DURATION;
+    return DAY_DURATION + (sinceSunrise - 12) / 12 * NIGHT_DURATION;
 }
 
 let cycleTime = hoursToCycle(9);   // start at 9:00 in the morning
@@ -1730,18 +1736,18 @@ timeSlider.addEventListener("input", () => { cycleTime = hoursToCycle(parseFloat
 timeSlider.addEventListener("pointerdown", () => { draggingTime = true; });
 window.addEventListener("pointerup", () => { draggingTime = false; });
 playBtn.addEventListener("click", () => {
-  timePlaying = !timePlaying;
-  playBtn.textContent = timePlaying ? "⏸" : "▶";
+    timePlaying = !timePlaying;
+    playBtn.textContent = timePlaying ? "⏸" : "▶";
 });
 
 // show the current time on the slider and as hh:mm
 let lastTimeText = "";
 function updateTimeUI() {
-  const hours = cycleToHours(cycleTime);
-  if (!draggingTime) timeSlider.value = hours;
-  const hh = Math.floor(hours), mm = Math.floor((hours - hh) * 60);
-  const text = String(hh).padStart(2, "0") + ":" + String(mm).padStart(2, "0");
-  if (text !== lastTimeText) { timeLabel.textContent = text; lastTimeText = text; }
+    const hours = cycleToHours(cycleTime);
+    if (!draggingTime) timeSlider.value = hours;
+    const hh = Math.floor(hours), mm = Math.floor((hours - hh) * 60);
+    const text = String(hh).padStart(2, "0") + ":" + String(mm).padStart(2, "0");
+    if (text !== lastTimeText) { timeLabel.textContent = text; lastTimeText = text; }
 }
 
 // ===================== Wind =====================
@@ -1755,30 +1761,30 @@ const MOUNTAIN_BEARING = 65;     // compass bearing (degrees clockwise from nort
 
 // world direction of a compass bearing (0 = north, 90 = east, 180 = south, 270 = west)
 function compassToWorld(bearing) {
-  const a = (bearing - MOUNTAIN_BEARING) * Math.PI / 180;    // angle from -z, turning toward +x
-  return [Math.sin(a), 0, -Math.cos(a)];
+    const a = (bearing - MOUNTAIN_BEARING) * Math.PI / 180;    // angle from -z, turning toward +x
+    return [Math.sin(a), 0, -Math.cos(a)];
 }
 
 // Albuquerque's strong spring wind comes from the west, so it blows toward the east (the Sandias)
 const WIND_FROM = 270;                                       // bearing the wind comes FROM
 const WIND_DIRECTION = compassToWorld(WIND_FROM + 180);      // direction it blows toward
 const WIND = {
-  strength: 0.5,
-  angle: Math.atan2(-WIND_DIRECTION[2], WIND_DIRECTION[0]),
-  time: 0
+    strength: 0.5,
+    angle: Math.atan2(-WIND_DIRECTION[2], WIND_DIRECTION[0]),
+    time: 0
 };
 const windSlider = document.getElementById("windSlider");
 let windSliderValue = parseFloat(windSlider.value);
 windSlider.addEventListener("input", () => { windSliderValue = parseFloat(windSlider.value); });
 
 function updateWind(t) {
-  WIND.time = t;
-  WIND.strength = windSliderValue * (snowing ? 1.4 : season === "fall" ? 1.2 : 1.0);
-  // the smoke drifts with the same wind (0.5 on the slider = the old smoke wind)
-  const push = 3.0 * WIND.strength;
-  const len = Math.hypot(WIND_DIRECTION[0], WIND_DIRECTION[2]);
-  SMOKE.wind[0] = WIND_DIRECTION[0] / len * push;
-  SMOKE.wind[2] = WIND_DIRECTION[2] / len * push;
+    WIND.time = t;
+    WIND.strength = windSliderValue * (snowing ? 1.4 : season === "fall" ? 1.2 : 1.0);
+    // the smoke drifts with the same wind (0.5 on the slider = the old smoke wind)
+    const push = 3.0 * WIND.strength;
+    const len = Math.hypot(WIND_DIRECTION[0], WIND_DIRECTION[2]);
+    SMOKE.wind[0] = WIND_DIRECTION[0] / len * push;
+    SMOKE.wind[2] = WIND_DIRECTION[2] / len * push;
 }
 
 // ---- wind compass (bottom left): N/E/S/W turn with the camera, the arrow shows where the wind blows
@@ -1788,18 +1794,18 @@ const windText = document.getElementById("windText");
 
 // angle on the screen (0 = up, clockwise) of a world direction, as seen by the camera right now
 function screenAngle(dir) {
-  const v = transformPoint(cameraTurn, dir);          // the direction in camera space
-  return Math.atan2(v[0], -v[2]) * 180 / Math.PI;     // camera looks down -z, so -z is "up" on the screen
+    const v = transformPoint(cameraTurn, dir);          // the direction in camera space
+    return Math.atan2(v[0], -v[2]) * 180 / Math.PI;     // camera looks down -z, so -z is "up" on the screen
 }
 
 function updateCompass() {
-  compassDial.style.transform = "rotate(" + screenAngle(compassToWorld(0)) + "deg)";   // north
-  const s = Math.min(WIND.strength, 1.4) / 1.4;                                   // 0..1
-  compassArrow.style.transform = "rotate(" + screenAngle(WIND_DIRECTION) + "deg) scaleY(" + (0.4 + 0.6 * s) + ")";
-  compassArrow.style.opacity = WIND.strength > 0.01 ? 1 : 0.15;
-  const words = WIND.strength < 0.05 ? "Calm" : WIND.strength < 0.4 ? "Breeze" : WIND.strength < 0.9 ? "Windy" : "Strong";
-  const names = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
-  windText.textContent = WIND.strength < 0.05 ? words : words + " from " + names[Math.round(WIND_FROM / 45) % 8];
+    compassDial.style.transform = "rotate(" + screenAngle(compassToWorld(0)) + "deg)";   // north
+    const s = Math.min(WIND.strength, 1.4) / 1.4;                                   // 0..1
+    compassArrow.style.transform = "rotate(" + screenAngle(WIND_DIRECTION) + "deg) scaleY(" + (0.4 + 0.6 * s) + ")";
+    compassArrow.style.opacity = WIND.strength > 0.01 ? 1 : 0.15;
+    const words = WIND.strength < 0.05 ? "Calm" : WIND.strength < 0.4 ? "Breeze" : WIND.strength < 0.9 ? "Windy" : "Strong";
+    const names = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+    windText.textContent = WIND.strength < 0.05 ? words : words + " from " + names[Math.round(WIND_FROM / 45) % 8];
 }
 
 gl.enable(gl.DEPTH_TEST);
@@ -1826,21 +1832,21 @@ const MIN_HEIGHT = 2;      // the camera stays at least this high above the grou
 const MIN_ZOOM = -42, MAX_ZOOM = -3;   // -42: when you spin around, the camera stays in front of the mountains (they start 38 behind the middle)
 const MAX_LOOK_UP = 1.2;   // how far past level the camera can look up (about 70 degrees)
 function keepCameraAboveGround() {
-  // up/down drag: only between level and looking down
-  if (dragRotX < MIN_TILT - MAX_LOOK_UP) dragRotX = MIN_TILT - MAX_LOOK_UP;
-  if (dragRotX > MAX_TILT) dragRotX = MAX_TILT;
-  const tilt = Math.max(dragRotX, MIN_TILT);   // looking up turns the head, it doesn't lower the camera
+    // up/down drag: only between level and looking down
+    if (dragRotX < MIN_TILT - MAX_LOOK_UP) dragRotX = MIN_TILT - MAX_LOOK_UP;
+    if (dragRotX > MAX_TILT) dragRotX = MAX_TILT;
+    const tilt = Math.max(dragRotX, MIN_TILT);   // looking up turns the head, it doesn't lower the camera
 
-  // zoom: not too far, and not past the middle of the scene
-  if (camZ < MIN_ZOOM) camZ = MIN_ZOOM;
-  if (camZ > MAX_ZOOM) camZ = MAX_ZOOM;
+    // zoom: not too far, and not past the middle of the scene
+    if (camZ < MIN_ZOOM) camZ = MIN_ZOOM;
+    if (camZ > MAX_ZOOM) camZ = MAX_ZOOM;
 
-  // height of the camera above the ground (y = 0): undo the tilt and the move
-  // (plus the height of the point the camera orbits around)
-  const height = focus[1] - camY * Math.cos(tilt) - camZ * Math.sin(tilt);
-  if (height < MIN_HEIGHT) {
-    camY = -(MIN_HEIGHT - focus[1] + camZ * Math.sin(tilt)) / Math.cos(tilt);   // lift it back up
-  }
+    // height of the camera above the ground (y = 0): undo the tilt and the move
+    // (plus the height of the point the camera orbits around)
+    const height = focus[1] - camY * Math.cos(tilt) - camZ * Math.sin(tilt);
+    if (height < MIN_HEIGHT) {
+        camY = -(MIN_HEIGHT - focus[1] + camZ * Math.sin(tilt)) / Math.cos(tilt);   // lift it back up
+    }
 }
 
 // ---------- Walking mode (first person, see player.js) ----------
@@ -1850,42 +1856,42 @@ const walkKeys = { forward: false, back: false, left: false, right: false, run: 
 const walkBtn = document.getElementById("walkBtn");
 
 function setWalking(on) {
-  walking = on;
-  walkBtn.classList.toggle("active", on);
-  document.getElementById("crosshair").style.display = on ? "block" : "none";
+    walking = on;
+    walkBtn.classList.toggle("active", on);
+    document.getElementById("crosshair").style.display = on ? "block" : "none";
 }
 walkBtn.addEventListener("click", () => setWalking(!walking));
 
 // things you cannot walk through: circles (trees, lamps, benches, pond) and boxes (houses)
 function getObstacles() {
-  const circles = [{ x: 0, z: 0, r: PondRadius + 0.5 }];
-  for (const t of forest) circles.push({ x: t.x, z: t.z, r: (t.type === "fir" ? 1.6 : 0.3) * t.size });
-  for (const l of lamps) circles.push({ x: l.x, z: l.z, r: 0.2 });
-  for (const b of benches) circles.push({ x: b.x, z: b.z, r: 1.1 });
-  const boxes = [];
-  for (const b of buildings) {
-    const hw = b.house.width / 2, hd = b.house.depth / 2;
-    boxes.push({ x0: b.offset[0] - hw, x1: b.offset[0] + hw, z0: b.offset[2] - hd, z1: b.offset[2] + hd });
-  }
-  return { circles, boxes, limit: 140 };
+    const circles = [{ x: 0, z: 0, r: PondRadius + 0.5 }];
+    for (const t of forest) circles.push({ x: t.x, z: t.z, r: (t.type === "fir" ? 1.6 : 0.3) * t.size });
+    for (const l of lamps) circles.push({ x: l.x, z: l.z, r: 0.2 });
+    for (const b of benches) circles.push({ x: b.x, z: b.z, r: 1.1 });
+    const boxes = [];
+    for (const b of buildings) {
+        const hw = b.house.width / 2, hd = b.house.depth / 2;
+        boxes.push({ x0: b.offset[0] - hw, x1: b.offset[0] + hw, z0: b.offset[2] - hd, z1: b.offset[2] + hd });
+    }
+    return { circles, boxes, limit: 140 };
 }
 let obstacles = null;   // made the first time we walk (everything exists by then)
 
 function setWalkKey(e, down) {
-  switch (e.key.toLowerCase()) {
-    case "w": case "arrowup":    walkKeys.forward = down; break;
-    case "s": case "arrowdown":  walkKeys.back = down; break;
-    case "a": case "arrowleft":  walkKeys.left = down; break;
-    case "d": case "arrowright": walkKeys.right = down; break;
-    case "shift":                walkKeys.run = down; break;
-    default: return false;
-  }
-  return true;
+    switch (e.key.toLowerCase()) {
+        case "w": case "arrowup": walkKeys.forward = down; break;
+        case "s": case "arrowdown": walkKeys.back = down; break;
+        case "a": case "arrowleft": walkKeys.left = down; break;
+        case "d": case "arrowright": walkKeys.right = down; break;
+        case "shift": walkKeys.run = down; break;
+        default: return false;
+    }
+    return true;
 }
 document.addEventListener("keydown", e => {
-  if (e.target.tagName === "INPUT") return;
-  if (e.key === "v" || e.key === "V") { setWalking(!walking); return; }
-  if (walking && setWalkKey(e, true)) e.preventDefault();
+    if (e.target.tagName === "INPUT") return;
+    if (e.key === "v" || e.key === "V") { setWalking(!walking); return; }
+    if (walking && setWalkKey(e, true)) e.preventDefault();
 });
 document.addEventListener("keyup", e => { setWalkKey(e, false); });
 
@@ -1902,40 +1908,40 @@ canvas.addEventListener("mousedown", e => {
 
 window.addEventListener("mouseup", () => mouseDown = false);
 window.addEventListener("mousemove", e => {
-  if (!mouseDown) return;
-  if (walking) {
-    // look around: turn left/right and up/down (down only until half of each shoe shows, see player.js)
-    walker.yaw += (e.clientX - lastX) * 0.005;
-    walker.pitch += (e.clientY - lastY) * 0.005;
-    walker.pitch = Math.max(-1.2, Math.min(MAX_LOOK_DOWN, walker.pitch));
+    if (!mouseDown) return;
+    if (walking) {
+        // look around: turn left/right and up/down (down only until half of each shoe shows, see player.js)
+        walker.yaw += (e.clientX - lastX) * 0.005;
+        walker.pitch += (e.clientY - lastY) * 0.005;
+        walker.pitch = Math.max(-1.2, Math.min(MAX_LOOK_DOWN, walker.pitch));
+        lastX = e.clientX; lastY = e.clientY;
+        return;
+    }
+    dragRotY += (e.clientX - lastX) * 0.01;
+    dragRotX += (e.clientY - lastY) * 0.01;
     lastX = e.clientX; lastY = e.clientY;
-    return;
-  }
-  dragRotY += (e.clientX - lastX) * 0.01;
-  dragRotX += (e.clientY - lastY) * 0.01;
-  lastX = e.clientX; lastY = e.clientY;
-  keepCameraAboveGround();
+    keepCameraAboveGround();
 });
 
 document.addEventListener("keydown", e => {
-  if (e.target.tagName === "INPUT") return;   // keys on the time slider move the slider, not the camera
-  if (walking) {
-    if (e.key === "Escape") setWalking(false);   // Escape leaves walking mode
-    return;                                      // walking keys are handled in "Walking mode"
-  }
-  const step = 0.2;
-  switch (e.key) {
-    case "ArrowUp": camY -= step; break;
-    case "ArrowDown": camY += step; break;
-    case "ArrowLeft": camX += step; break;
-    case "ArrowRight": camX -= step; break;
-    case "w": camZ += step; break;
-    case "s": camZ -= step; break;
-    case "Escape": flyHome(); break;   // fly back out (see "Double-click to fly in")
-    default: return;
-  }
-  keepCameraAboveGround();
-  e.preventDefault();
+    if (e.target.tagName === "INPUT") return;   // keys on the time slider move the slider, not the camera
+    if (walking) {
+        if (e.key === "Escape") setWalking(false);   // Escape leaves walking mode
+        return;                                      // walking keys are handled in "Walking mode"
+    }
+    const step = 0.2;
+    switch (e.key) {
+        case "ArrowUp": camY -= step; break;
+        case "ArrowDown": camY += step; break;
+        case "ArrowLeft": camX += step; break;
+        case "ArrowRight": camX -= step; break;
+        case "w": camZ += step; break;
+        case "s": camZ -= step; break;
+        case "Escape": flyHome(); break;   // fly back out (see "Double-click to fly in")
+        default: return;
+    }
+    keepCameraAboveGround();
+    e.preventDefault();
 });
 
 // ---------- Double-click to fly in ----------
@@ -1950,37 +1956,37 @@ function flyHome() { flight = HOME_VIEW; zoomedIn = false; }
 
 // Things you can double-click: a sphere around each one (center, radius) and how far away to look at it from
 function getClickTargets() {
-  const targets = [];
-  for (const t of forest) {
-    if (t.type === "aspen") targets.push({ center: [t.x, 4.5 * t.size, t.z], radius: 3 * t.size, distance: 14 * t.size });
-    else targets.push({ center: [t.x, 3 * t.size, t.z], radius: 2.5 * t.size, distance: 12 * t.size });
-  }
-  for (const l of lamps) targets.push({ center: [l.x, 2.3 * TREE_SCALE, l.z], radius: 2.3, distance: 9 });
-  targets.push({ center: duck.position, radius: 1.2, distance: 4 });
-  targets.push({ center: [HOUSE_OFFSET[0][0], 5, HOUSE_OFFSET[0][2]], radius: 12, distance: 32 });   // the team's house
-  targets.push({ center: [0, 2.5, 0], radius: 4, distance: 14 });                              // the fountain
-  return targets;
+    const targets = [];
+    for (const t of forest) {
+        if (t.type === "aspen") targets.push({ center: [t.x, 4.5 * t.size, t.z], radius: 3 * t.size, distance: 14 * t.size });
+        else targets.push({ center: [t.x, 3 * t.size, t.z], radius: 2.5 * t.size, distance: 12 * t.size });
+    }
+    for (const l of lamps) targets.push({ center: [l.x, 2.3 * TREE_SCALE, l.z], radius: 2.3, distance: 9 });
+    targets.push({ center: duck.position, radius: 1.2, distance: 4 });
+    targets.push({ center: [HOUSE_OFFSET[0][0], 5, HOUSE_OFFSET[0][2]], radius: 12, distance: 32 });   // the team's house
+    targets.push({ center: [0, 2.5, 0], radius: 4, distance: 14 });                              // the fountain
+    return targets;
 }
 
 // The ray from the camera through pixel (px, py), in world space
 function rayThroughPixel(px, py) {
-  const rect = canvas.getBoundingClientRect();
-  const ndcX = (px - rect.left) / rect.width * 2 - 1;
-  const ndcY = 1 - (py - rect.top) / rect.height * 2;
-  const f = Math.tan(Math.PI / 8);                         // the projection uses a 45 degree field of view
-  const aspect = rect.width / rect.height;
-  const d = [ndcX * f * aspect, ndcY * f, -1];             // direction in camera space
+    const rect = canvas.getBoundingClientRect();
+    const ndcX = (px - rect.left) / rect.width * 2 - 1;
+    const ndcY = 1 - (py - rect.top) / rect.height * 2;
+    const f = Math.tan(Math.PI / 8);                         // the projection uses a 45 degree field of view
+    const aspect = rect.width / rect.height;
+    const d = [ndcX * f * aspect, ndcY * f, -1];             // direction in camera space
 
-  // camera space -> world: undo the camera matrix M = view * rotation (a rotation R plus a move t)
-  // inverse: world = R^T * (camera point - t), so the camera (0,0,0) is at -R^T t
-  const M = multiply(view, rotation);
-  const RT = v => [M[0] * v[0] + M[1] * v[1] + M[2] * v[2],
-                   M[4] * v[0] + M[5] * v[1] + M[6] * v[2],
-                   M[8] * v[0] + M[9] * v[1] + M[10] * v[2]];
-  const origin = RT([-M[12], -M[13], -M[14]]);
-  const dir = RT(d);
-  const len = Math.hypot(...dir);
-  return { origin, dir: dir.map(v => v / len) };
+    // camera space -> world: undo the camera matrix M = view * rotation (a rotation R plus a move t)
+    // inverse: world = R^T * (camera point - t), so the camera (0,0,0) is at -R^T t
+    const M = multiply(view, rotation);
+    const RT = v => [M[0] * v[0] + M[1] * v[1] + M[2] * v[2],
+    M[4] * v[0] + M[5] * v[1] + M[6] * v[2],
+    M[8] * v[0] + M[9] * v[1] + M[10] * v[2]];
+    const origin = RT([-M[12], -M[13], -M[14]]);
+    const dir = RT(d);
+    const len = Math.hypot(...dir);
+    return { origin, dir: dir.map(v => v / len) };
 }
 
 // calculate where the ray intersects the pond.
@@ -2048,46 +2054,46 @@ canvas.addEventListener("click", event => {
 
 // Ray-sphere intersection: distance along the ray to the sphere, or -1 if it misses
 function hitSphere(ray, center, radius) {
-  const oc = [ray.origin[0] - center[0], ray.origin[1] - center[1], ray.origin[2] - center[2]];
-  const b = oc[0] * ray.dir[0] + oc[1] * ray.dir[1] + oc[2] * ray.dir[2];
-  const c = oc[0] * oc[0] + oc[1] * oc[1] + oc[2] * oc[2] - radius * radius;
-  const disc = b * b - c;
-  if (disc < 0) return -1;
-  const t = -b - Math.sqrt(disc);
-  return t > 0 ? t : -1;
+    const oc = [ray.origin[0] - center[0], ray.origin[1] - center[1], ray.origin[2] - center[2]];
+    const b = oc[0] * ray.dir[0] + oc[1] * ray.dir[1] + oc[2] * ray.dir[2];
+    const c = oc[0] * oc[0] + oc[1] * oc[1] + oc[2] * oc[2] - radius * radius;
+    const disc = b * b - c;
+    if (disc < 0) return -1;
+    const t = -b - Math.sqrt(disc);
+    return t > 0 ? t : -1;
 }
 
 canvas.addEventListener("dblclick", e => {
-  if (feedingMode) return;   // don't fly in while feeding the ducks
-  if (zoomedIn) { flyHome(); return; }       // double-click again: fly back out
+    if (feedingMode) return;   // don't fly in while feeding the ducks
+    if (zoomedIn) { flyHome(); return; }       // double-click again: fly back out
 
-  const ray = rayThroughPixel(e.clientX, e.clientY);
-  let best = null, bestT = Infinity;
-  for (const target of getClickTargets()) {
-    const t = hitSphere(ray, target.center, target.radius);
-    if (t > 0 && t < bestT) { bestT = t; best = target; }
-  }
-  // nothing hit: use the spot on the ground (y = 0) under the mouse, if the ray goes down
-  if (!best && ray.dir[1] < 0) {
-    const t = -ray.origin[1] / ray.dir[1];
-    if (t < 200) best = { center: [ray.origin[0] + ray.dir[0] * t, 0, ray.origin[2] + ray.dir[2] * t], distance: 15 };
-  }
-  if (!best) return;
+    const ray = rayThroughPixel(e.clientX, e.clientY);
+    let best = null, bestT = Infinity;
+    for (const target of getClickTargets()) {
+        const t = hitSphere(ray, target.center, target.radius);
+        if (t > 0 && t < bestT) { bestT = t; best = target; }
+    }
+    // nothing hit: use the spot on the ground (y = 0) under the mouse, if the ray goes down
+    if (!best && ray.dir[1] < 0) {
+        const t = -ray.origin[1] / ray.dir[1];
+        if (t < 200) best = { center: [ray.origin[0] + ray.dir[0] * t, 0, ray.origin[2] + ray.dir[2] * t], distance: 15 };
+    }
+    if (!best) return;
 
-  flight = { focus: best.center, camX: 0, camY: 0, camZ: -best.distance };
-  zoomedIn = true;
+    flight = { focus: best.center, camX: 0, camY: 0, camZ: -best.distance };
+    zoomedIn = true;
 });
 
 // Every frame: move a little of the way toward the target, so the camera glides there
 function updateFlight(dt) {
-  if (!flight) return;
-  const k = Math.min(1, dt * 3);
-  for (let i = 0; i < 3; i++) focus[i] += (flight.focus[i] - focus[i]) * k;
-  camX += (flight.camX - camX) * k;
-  camY += (flight.camY - camY) * k;
-  camZ += (flight.camZ - camZ) * k;
-  const done = Math.abs(flight.camZ - camZ) < 0.01 && Math.hypot(flight.focus[0] - focus[0], flight.focus[2] - focus[2]) < 0.01;
-  if (done) flight = null;
+    if (!flight) return;
+    const k = Math.min(1, dt * 3);
+    for (let i = 0; i < 3; i++) focus[i] += (flight.focus[i] - focus[i]) * k;
+    camX += (flight.camX - camX) * k;
+    camY += (flight.camY - camY) * k;
+    camZ += (flight.camZ - camZ) * k;
+    const done = Math.abs(flight.camZ - camZ) < 0.01 && Math.hypot(flight.focus[0] - focus[0], flight.focus[2] - focus[2]) < 0.01;
+    if (done) flight = null;
 }
 
 // The camera matrices, updated at the start of every frame in render()
@@ -2097,15 +2103,15 @@ let cameraTurn = rotation;   // every rotation of the camera (used to turn the s
 
 // Draw one tree / street light part: model matrix -> camera -> shader
 function drawPart(part, model) {
-  //world-space transofrmation for shadows
-  gl.uniformMatrix4fv(uModel, false, model);
-  // Camera-space transformation for normal rendering
-  gl.uniformMatrix4fv(uModelView, false, multiply(view, multiply(rotation, model)));
-  gl.uniform1i(uMapping, part.mapping);
-  gl.uniform3fv(uColor, part.color);
-  gl.bindTexture(gl.TEXTURE_2D, part.texture);
-  gl.bindVertexArray(part.mesh.vao);
-  gl.drawElements(gl.TRIANGLES, part.mesh.count, gl.UNSIGNED_SHORT, 0);
+    //world-space transofrmation for shadows
+    gl.uniformMatrix4fv(uModel, false, model);
+    // Camera-space transformation for normal rendering
+    gl.uniformMatrix4fv(uModelView, false, multiply(view, multiply(rotation, model)));
+    gl.uniform1i(uMapping, part.mapping);
+    gl.uniform3fv(uColor, part.color);
+    gl.bindTexture(gl.TEXTURE_2D, part.texture);
+    gl.bindVertexArray(part.mesh.vao);
+    gl.drawElements(gl.TRIANGLES, part.mesh.count, gl.UNSIGNED_SHORT, 0);
 }
 function drawShadowPart(part, model) {
     gl.uniformMatrix4fv(shadowUniforms.uModel, false, model);
@@ -2173,7 +2179,7 @@ function updateLighting() {
         intensity *= 0.7;
     }
 
-    gl.uniform3fv(uLightDir,transformPoint(cameraTurn, lightPosition));
+    gl.uniform3fv(uLightDir, transformPoint(cameraTurn, lightPosition));
     gl.uniform3fv(uLightColor, lightColor);
     gl.uniform1f(uLightIntensity, intensity);
     gl.uniform1f(
@@ -2202,7 +2208,7 @@ function getLightSpaceMatrix() {
     const target = [0, 0, 0];
     const up = [1, 0, 0];
     const lightView = lookAt(lightEye, target, up);
-    const lightProjection = orthographic(-80, 80,-80, 80,0.1, 300);
+    const lightProjection = orthographic(-80, 80, -80, 80, 0.1, 300);
     return multiply(lightProjection, lightView);
 }
 function renderShadowMap(lightSpaceMatrix) {
@@ -2243,10 +2249,10 @@ function drawSky(t) {
     gl.uniform1f(skyUniforms.uWinter, snowing ? 1.0 : 0.0);
 
     // Send the current season to the shader
-    gl.uniform1f(skyUniforms.uWinter,snowing ? 1.0 : 0.0);
+    gl.uniform1f(skyUniforms.uWinter, snowing ? 1.0 : 0.0);
 
     // Increase cloud coverage during winter
-    gl.uniform1f(skyUniforms.uCloudCoverage,snowing ? 0.98 : 0.55);
+    gl.uniform1f(skyUniforms.uCloudCoverage, snowing ? 0.98 : 0.55);
 
     // Clouds move with the shared wind (stronger in winter, see updateWind)
     gl.uniform1f(skyUniforms.uCloudSpeed, 0.01 + 0.06 * WIND.strength);
@@ -2286,7 +2292,7 @@ function drawStars(t) {
     gl.depthMask(false);
     gl.bindVertexArray(starMesh.vao);
     // Draw all stars in one draw call
-    gl.drawArrays(gl.POINTS,0,starMesh.count);
+    gl.drawArrays(gl.POINTS, 0, starMesh.count);
     // Restore WebGL settings
     gl.bindVertexArray(null);
     gl.depthMask(true);
@@ -2297,19 +2303,16 @@ function drawStars(t) {
 // function drawGlass(){
 
 const eyeQueue = [];
-function drawDuckPart(part, model)
-{
-    if(part.isEye)
-    {
-        eyeQueue.push({part, model});
+function drawDuckPart(part, model) {
+    if (part.isEye) {
+        eyeQueue.push({ part, model });
         return;
     }
     drawPart(part, model);
 }
 
-function drawDuckEyes()
-{
-    if(eyeQueue.length === 0)
+function drawDuckEyes() {
+    if (eyeQueue.length === 0)
         return;
 
     gl.useProgram(duckEyeProgram);
@@ -2317,11 +2320,11 @@ function drawDuckEyes()
     gl.uniformMatrix4fv(duckEyeUniforms.uCameraTurn, false, cameraTurn);
     gl.uniform1f(duckEyeUniforms.uDaylight, getDaylight());
 
-    const lightPosition = isDaytime? sunPosition : moonPosition;
+    const lightPosition = isDaytime ? sunPosition : moonPosition;
     const lightLength = Math.hypot(...lightPosition);
     gl.uniform3fv(duckEyeUniforms.uLightDir, lightPosition.map(v => v / lightLength));
-    gl.uniform3fv(duckEyeUniforms.uLightColor, isDaytime? [1, 0.95, 0.8] : [0.45, 0.55, 0.85]);
-    gl.uniform1f(duckEyeUniforms.uLightStrength, isDaytime? getDaylight() : 0.18*Math.min(1.0, moonPosition[1]/20));
+    gl.uniform3fv(duckEyeUniforms.uLightColor, isDaytime ? [1, 0.95, 0.8] : [0.45, 0.55, 0.85]);
+    gl.uniform1f(duckEyeUniforms.uLightStrength, isDaytime ? getDaylight() : 0.18 * Math.min(1.0, moonPosition[1] / 20));
 
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_CUBE_MAP, reflection.texture);
@@ -2341,8 +2344,7 @@ function drawDuckEyes()
     gl.activeTexture(gl.TEXTURE0);
     gl.useProgram(program);
 }
-function drawGlass()
-{
+function drawGlass() {
     gl.useProgram(glassProgram);
     gl.uniformMatrix4fv(glassUniforms.uProjection, false, projection);
     gl.uniformMatrix4fv(glassUniforms.uCameraTurn, false, cameraTurn);
@@ -2373,7 +2375,7 @@ function drawGlass()
 }
 
 const SMOKE_MAX = 400;
-const smokeData = new Float32Array(SMOKE_MAX*6);
+const smokeData = new Float32Array(SMOKE_MAX * 6);
 
 const smoke = {
     particles: [],
@@ -2383,8 +2385,7 @@ const smoke = {
     buffer: gl.createBuffer(),
 };
 
-function initiateSmoke()
-{
+function initiateSmoke() {
     const aCorner = gl.getAttribLocation(smokeProgram, "aCorner");
     const aCenter = gl.getAttribLocation(smokeProgram, "aCenter");
     const aParams = gl.getAttribLocation(smokeProgram, "aParams");
@@ -2424,27 +2425,23 @@ const SMOKE = {
     sizeEnd: 2.5,
 };
 
-for(const top of house1.chimneyTops)
-{
+for (const top of house1.chimneyTops) {
     smoke.emitters.push({
-        position: [top[0]+HOUSE_OFFSET[0][0], top[1]+HOUSE_OFFSET[0][1], top[2]+HOUSE_OFFSET[0][2]],
+        position: [top[0] + HOUSE_OFFSET[0][0], top[1] + HOUSE_OFFSET[0][1], top[2] + HOUSE_OFFSET[0][2]],
         carry: Math.random(),
     });
 }
 
-const smokeRand = (a,b) => a + Math.random() * (b-a);
+const smokeRand = (a, b) => a + Math.random() * (b - a);
 
-function updateSmoke(t)
-{
-    const dt = smoke.lastTime === null? 0: Math.min(t-smoke.lastTime, 0.05);
+function updateSmoke(t) {
+    const dt = smoke.lastTime === null ? 0 : Math.min(t - smoke.lastTime, 0.05);
     smoke.lastTime = t;
-    if(dt === 0) return;
+    if (dt === 0) return;
 
-    for(const emitter of smoke.emitters)
-    {
+    for (const emitter of smoke.emitters) {
         emitter.carry += SMOKE.rate * dt;
-        while(emitter.carry >= 1 && smoke.particles.length < SMOKE_MAX)
-        {
+        while (emitter.carry >= 1 && smoke.particles.length < SMOKE_MAX) {
             emitter.carry -= 1;
             smoke.particles.push({
                 x: emitter.position[0] + smokeRand(-SMOKE.emitRadius, SMOKE.emitRadius),
@@ -2461,12 +2458,10 @@ function updateSmoke(t)
         emitter.carry = Math.min(emitter.carry, 1);
     }
 
-    for(let i = smoke.particles.length-1; i>=0; i--)
-    {
+    for (let i = smoke.particles.length - 1; i >= 0; i--) {
         const p = smoke.particles[i];
         p.age += dt;
-        if(p.age >= p.life)
-        {
+        if (p.age >= p.life) {
             smoke.particles[i] = smoke.particles[smoke.particles.length - 1];
             smoke.particles.pop();
             continue;
@@ -2488,58 +2483,58 @@ function updateSmoke(t)
 }
 
 function drawSmoke() {
-  const n = smoke.particles.length;
-  if (n === 0) return;
+    const n = smoke.particles.length;
+    if (n === 0) return;
 
-  const toCamera = multiply(view, rotation);
+    const toCamera = multiply(view, rotation);
 
-  const sorted = smoke.particles
-    .map(p => ({ p, z: transformPoint(toCamera, [p.x, p.y, p.z])[2] }))
-    .sort((a, b) => a.z - b.z);
+    const sorted = smoke.particles
+        .map(p => ({ p, z: transformPoint(toCamera, [p.x, p.y, p.z])[2] }))
+        .sort((a, b) => a.z - b.z);
 
-  for (let i = 0; i < n; i++) {
-    const p = sorted[i].p;
-    const a = p.age / p.life;
-    const size = SMOKE.sizeStart + (SMOKE.sizeEnd - SMOKE.sizeStart) * Math.sqrt(a);
-    smokeData.set([p.x, p.y, p.z, size, a, p.seed], i * 6);
-  }
+    for (let i = 0; i < n; i++) {
+        const p = sorted[i].p;
+        const a = p.age / p.life;
+        const size = SMOKE.sizeStart + (SMOKE.sizeEnd - SMOKE.sizeStart) * Math.sqrt(a);
+        smokeData.set([p.x, p.y, p.z, size, a, p.seed], i * 6);
+    }
 
-  gl.useProgram(smokeProgram);
-  gl.uniformMatrix4fv(smokeUniforms.uView, false, toCamera);
-  gl.uniformMatrix4fv(smokeUniforms.uProjection, false, projection);
-  gl.uniform3fv(smokeUniforms.uLightColor, isDaytime ? [1.0, 0.95, 0.85] : [0.45, 0.55, 0.85]);
-  gl.uniform1f(smokeUniforms.uLightStrength,
-               isDaytime ? getDaylight() : 0.18 * Math.min(1.0, moonPosition[1] / 20));
+    gl.useProgram(smokeProgram);
+    gl.uniformMatrix4fv(smokeUniforms.uView, false, toCamera);
+    gl.uniformMatrix4fv(smokeUniforms.uProjection, false, projection);
+    gl.uniform3fv(smokeUniforms.uLightColor, isDaytime ? [1.0, 0.95, 0.85] : [0.45, 0.55, 0.85]);
+    gl.uniform1f(smokeUniforms.uLightStrength,
+        isDaytime ? getDaylight() : 0.18 * Math.min(1.0, moonPosition[1] / 20));
 
-  gl.enable(gl.BLEND);
-  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-  gl.depthMask(false);
-  gl.disable(gl.CULL_FACE);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    gl.disable(gl.CULL_FACE);
 
-  gl.bindVertexArray(smoke.vao);
-  gl.bindBuffer(gl.ARRAY_BUFFER, smoke.buffer);
-  gl.bufferSubData(gl.ARRAY_BUFFER, 0, smokeData, 0, n * 6);
-  gl.drawElementsInstanced(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0, n);
+    gl.bindVertexArray(smoke.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, smoke.buffer);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, smokeData, 0, n * 6);
+    gl.drawElementsInstanced(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0, n);
 
-  gl.bindVertexArray(null);
-  gl.depthMask(true);
-  gl.disable(gl.BLEND);
-  gl.useProgram(program);
+    gl.bindVertexArray(null);
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+    gl.useProgram(program);
 }
 function drawFountain(t) {
     if (fountainAmount <= 0.0) return;   // fountain is off (frozen pond)
     gl.useProgram(fountainProgram);
     gl.uniform1f(fountainUniforms.uStrength, fountainAmount);
-    gl.uniformMatrix4fv(fountainUniforms.uProjection,false, projection);
+    gl.uniformMatrix4fv(fountainUniforms.uProjection, false, projection);
     // Fountain is positioned at the pond center
     const fountainModel = translate(0, 0, 0);
-    gl.uniformMatrix4fv(fountainUniforms.uModelView,false,multiply(view,multiply(rotation, fountainModel)));
+    gl.uniformMatrix4fv(fountainUniforms.uModelView, false, multiply(view, multiply(rotation, fountainModel)));
     gl.uniform1f(fountainUniforms.uTime, t);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
     gl.bindVertexArray(fountainParticles.vao);
-    gl.drawArrays(gl.POINTS,0, fountainParticles.count);
+    gl.drawArrays(gl.POINTS, 0, fountainParticles.count);
     gl.bindVertexArray(null);
     gl.depthMask(true);
     gl.disable(gl.BLEND);
@@ -2549,9 +2544,9 @@ function drawFountainStream(t) {
     if (fountainAmount <= 0.0) return;
     gl.useProgram(fountainStreamProgram);
     gl.uniform1f(fountainStreamUniforms.uStrength, fountainAmount);
-    gl.uniformMatrix4fv(fountainStreamUniforms.uProjection,false,projection);
+    gl.uniformMatrix4fv(fountainStreamUniforms.uProjection, false, projection);
     const model = translate(0, -0.1, 0);
-    gl.uniformMatrix4fv(fountainStreamUniforms.uModelView,false,multiply(view,multiply(rotation, model)));
+    gl.uniformMatrix4fv(fountainStreamUniforms.uModelView, false, multiply(view, multiply(rotation, model)));
     gl.uniform1f(fountainStreamUniforms.uTime, t);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
@@ -2563,20 +2558,20 @@ function drawFountainStream(t) {
 }
 function scale(x, y, z) {
     return [
-        x,0,0,0,
-        0,y,0,0,
-        0,0,z,0,
-        0,0,0,1
+        x, 0, 0, 0,
+        0, y, 0, 0,
+        0, 0, z, 0,
+        0, 0, 0, 1
     ];
 }
 const ROCK_COLOR = [0.62, 0.48, 0.32];
 function drawPondRocks() {
     gl.uniformMatrix4fv(uModel, false, translate(0, 0, 0));
-    gl.uniformMatrix4fv(uModelView,false,multiply(view, multiply(rotation, translate(0, 0, 0))));
+    gl.uniformMatrix4fv(uModelView, false, multiply(view, multiply(rotation, translate(0, 0, 0))));
     gl.uniform1i(uMapping, 2);
     gl.uniform3fv(uColor, ROCK_COLOR);
     gl.bindVertexArray(pondRocksMesh.vao);
-    gl.drawElements(gl.TRIANGLES,pondRocksMesh.count,gl.UNSIGNED_SHORT,0);
+    gl.drawElements(gl.TRIANGLES, pondRocksMesh.count, gl.UNSIGNED_SHORT, 0);
 }
 function updateSky() {
     const daylight = getDaylight();
@@ -2602,11 +2597,11 @@ function updateSky() {
 const REFLECTION_SIZE = 256;
 const REFLECTION_UPDATE_EVERY = 4;
 let reflectionFrame = 0;
-const reflection = {texture: gl.createTexture(),framebuffer: gl.createFramebuffer(),depth: gl.createRenderbuffer(),};
-function initiateReflection(){
+const reflection = { texture: gl.createTexture(), framebuffer: gl.createFramebuffer(), depth: gl.createRenderbuffer(), };
+function initiateReflection() {
     gl.bindTexture(gl.TEXTURE_CUBE_MAP, reflection.texture);
-    for(let i=0; i<6; i++)
-    gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X+i, 0, gl.RGBA8, REFLECTION_SIZE, REFLECTION_SIZE, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    for (let i = 0; i < 6; i++)
+        gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, gl.RGBA8, REFLECTION_SIZE, REFLECTION_SIZE, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
 
@@ -2622,113 +2617,107 @@ function initiateReflection(){
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 }
 initiateReflection();
-function updateReflectionCube(t){
-  const saved = {view, rotation, cameraTurn, projection};
-  gl.bindFramebuffer(gl.FRAMEBUFFER, reflection.framebuffer);
-  gl.viewport(0, 0, REFLECTION_SIZE, REFLECTION_SIZE);
-  gl.enable(gl.DEPTH_TEST);
-  gl.depthMask(true);
-  for(let face=0; face<6; face++){
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X+face, reflection.texture, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    const faceRotation = FACE_ROTATIONS[face];
-    rotation = IDENTITY;
-    cameraTurn = faceRotation;
-    view = multiply(faceRotation, translate(-reflectionCenter[0], -reflectionCenter[1], -reflectionCenter[2]));
-    projection = REFLECTION_PROJECTION;
-    drawSky(t);
-    gl.useProgram(program);
-    gl.uniformMatrix4fv(uProjection, false, projection);
-    updateLighting();
-    updateLamps();
-    gl.activeTexture(gl.TEXTURE0);
-    for(const {mesh, texture, mapping, offset} of objects){
-      if(houseMeshes.has(mesh)) continue;
-      if(mesh === sunMesh && !isDaytime) continue;
-      if(mesh === moonMesh && isDaytime) continue;
-      gl.uniformMatrix4fv(uModel, false, translate(...offset));
-      if(mesh === sunMesh || mesh === moonMesh){
-        gl.uniformMatrix4fv(uModelView, false, multiply(cameraTurn, translate(...offset)));
-      }else{
-        const model = multiply(rotation, translate(...offset));
-        gl.uniformMatrix4fv(uModelView, false, multiply(view, model));
-      }
-      gl.uniform1i(uMapping, mapping);
-      gl.uniform1f(uSpecular, (mesh === mountainMesh || mesh === hillRingMesh) ? 0.0 : 1.0);
-      if (mesh === pondRocksMesh) {
-          gl.uniform3f(uColor, 0.34, 0.32, 0.29);
-      }
-      gl.bindTexture(gl.TEXTURE_2D, texture);
-      gl.bindVertexArray(mesh.vao);
-      gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
-    }
-    gl.uniform1f(uSpecular, 1.0);
-    drawForest(forest, treeParts, drawPart, WIND);
-    drawLamps(lamps, treeParts, drawPart);
-    drawStars(t);
-    drawBenches(benches, benchParts, drawPart);
+function updateReflectionCube(t) {
+    const saved = { view, rotation, cameraTurn, projection };
+    gl.bindFramebuffer(gl.FRAMEBUFFER, reflection.framebuffer);
+    gl.viewport(0, 0, REFLECTION_SIZE, REFLECTION_SIZE);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthMask(true);
+    for (let face = 0; face < 6; face++) {
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + face, reflection.texture, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        const faceRotation = FACE_ROTATIONS[face];
+        rotation = IDENTITY;
+        cameraTurn = faceRotation;
+        view = multiply(faceRotation, translate(-reflectionCenter[0], -reflectionCenter[1], -reflectionCenter[2]));
+        projection = REFLECTION_PROJECTION;
+        drawSky(t);
+        gl.useProgram(program);
+        gl.uniformMatrix4fv(uProjection, false, projection);
+        updateLighting();
+        updateLamps();
+        gl.activeTexture(gl.TEXTURE0);
+        for (const { mesh, texture, mapping, offset } of objects) {
+            if (houseMeshes.has(mesh)) continue;
+            if (mesh === sunMesh && !isDaytime) continue;
+            if (mesh === moonMesh && isDaytime) continue;
+            gl.uniformMatrix4fv(uModel, false, translate(...offset));
+            if (mesh === sunMesh || mesh === moonMesh) {
+                gl.uniformMatrix4fv(uModelView, false, multiply(cameraTurn, translate(...offset)));
+            } else {
+                const model = multiply(rotation, translate(...offset));
+                gl.uniformMatrix4fv(uModelView, false, multiply(view, model));
+            }
+            gl.uniform1i(uMapping, mapping);
+            gl.uniform1f(uSpecular, (mesh === mountainMesh || mesh === hillRingMesh) ? 0.0 : 1.0);
+            if (mesh === pondRocksMesh) {
+                gl.uniform3f(uColor, 0.34, 0.32, 0.29);
+            }
+            gl.bindTexture(gl.TEXTURE_2D, texture);
+            gl.bindVertexArray(mesh.vao);
+            gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
+        }
+        gl.uniform1f(uSpecular, 1.0);
+        drawForest(forest, treeParts, drawPart, WIND);
+        drawLamps(lamps, treeParts, drawPart);
+        drawStars(t);
+        drawBenches(benches, benchParts, drawPart);
 
-  }
-  ({view, rotation, cameraTurn, projection} = saved);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  gl.viewport(0, 0, canvas.width, canvas.height);
-  gl.bindVertexArray(null);
+    }
+    ({ view, rotation, cameraTurn, projection } = saved);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.bindVertexArray(null);
 }
 
-const DUCK_RAD = Math.PI/180;
-const duckScale = (x, y, z) => [x,0,0,0, 0,y,0,0, 0,0,z,0, 0,0,0,1];
-const duckRotx = a => {const c = Math.cos(a), s = Math.sin(a); return [1,0,0,0, 0,c,s,0, 0,-s,c,0, 0,0,0,1];};
-const duckRotY = a => {const c = Math.cos(a), s = Math.sin(a); return [c,0,-s,0, 0,1,0,0, s,0,c,0, 0,0,0,1];};
-const duckRotZ = a => {const c = Math.cos(a), s = Math.sin(a); return [c,s,0,0, -s,c,0,0, 0,0,1,0, 0,0,0,1];};
+const DUCK_RAD = Math.PI / 180;
+const duckScale = (x, y, z) => [x, 0, 0, 0, 0, y, 0, 0, 0, 0, z, 0, 0, 0, 0, 1];
+const duckRotx = a => { const c = Math.cos(a), s = Math.sin(a); return [1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]; };
+const duckRotY = a => { const c = Math.cos(a), s = Math.sin(a); return [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]; };
+const duckRotZ = a => { const c = Math.cos(a), s = Math.sin(a); return [c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]; };
 
-function drawDuckNode(node, parentWorld, draw)
-{
-    const {part, joint = [0,0,0], angles = [0,0,0], offset = [0,0,0], tilt = [0,0,0], scale = [1,1,1], children = []} = node;
+function drawDuckNode(node, parentWorld, draw) {
+    const { part, joint = [0, 0, 0], angles = [0, 0, 0], offset = [0, 0, 0], tilt = [0, 0, 0], scale = [1, 1, 1], children = [] } = node;
 
     const jointMatrix = multiply(translate(...joint),
-                        multiply(duckRotZ(angles[2]*DUCK_RAD), 
-                        multiply(duckRotY(angles[1]*DUCK_RAD), duckRotx(angles[0]*DUCK_RAD))));
-    
+        multiply(duckRotZ(angles[2] * DUCK_RAD),
+            multiply(duckRotY(angles[1] * DUCK_RAD), duckRotx(angles[0] * DUCK_RAD))));
+
     const world = multiply(parentWorld, jointMatrix);
 
-    if(part)
-    {
+    if (part) {
         const shape = multiply(translate(...offset),
-                      multiply(duckRotZ(tilt[2]*DUCK_RAD), 
-                      multiply(duckRotY(tilt[1]*DUCK_RAD), 
-                      multiply(duckRotx(tilt[0]*DUCK_RAD), duckScale(...scale)))));
+            multiply(duckRotZ(tilt[2] * DUCK_RAD),
+                multiply(duckRotY(tilt[1] * DUCK_RAD),
+                    multiply(duckRotx(tilt[0] * DUCK_RAD), duckScale(...scale)))));
         draw(part, multiply(world, shape));
     }
 
-    for(const child of children)
+    for (const child of children)
         drawDuckNode(child, world, draw);
 }
 
-function drawDuck(duck, draw)
-{
+function drawDuck(duck, draw) {
     const root = multiply(translate(...duck.position),
-                 multiply(duckRotY(duck.heading*DUCK_RAD), duckScale(duck.scale, duck.scale, duck.scale)));
+        multiply(duckRotY(duck.heading * DUCK_RAD), duckScale(duck.scale, duck.scale, duck.scale)));
     drawDuckNode(duck.body, root, draw);
 }
 
-function findNode(node, name)
-{
-    if(node.name === name)
+function findNode(node, name) {
+    if (node.name === name)
         return node;
-    for(const child of node.children || [])
-    {
+    for (const child of node.children || []) {
         const found = findNode(child, name);
-        if(found)
+        if (found)
             return found;
     }
     return null;
 }
 
-const duckMix = (a, b, t) => a.map((v,i) => v+(b[i]-v)*t);
+const duckMix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 const duckSmooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-function createDuckTexture(colorAt, scaleSize = 16)
-{
+function createDuckTexture(colorAt, scaleSize = 16) {
     const size = 512;
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = size;
@@ -2736,11 +2725,11 @@ function createDuckTexture(colorAt, scaleSize = 16)
 
     const img = g.createImageData(size, size);
     for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-        const c = colorAt(x / size, y / size);
-        const i = (y * size + x) * 4;
-        img.data[i] = c[0]; img.data[i + 1] = c[1]; img.data[i + 2] = c[2]; img.data[i + 3] = 255;
-    }
+        for (let x = 0; x < size; x++) {
+            const c = colorAt(x / size, y / size);
+            const i = (y * size + x) * 4;
+            img.data[i] = c[0]; img.data[i + 1] = c[1]; img.data[i + 2] = c[2]; img.data[i + 3] = 255;
+        }
     }
     g.putImageData(img, 0, 0);
 
@@ -2749,12 +2738,12 @@ function createDuckTexture(colorAt, scaleSize = 16)
         const y = row * scaleSize * 0.5;
         const shift = (row % 2) * scaleSize * 0.5;
         for (let x = -scaleSize; x < size + scaleSize; x += scaleSize) {
-        g.fillStyle = Math.random() < 0.5 ? "rgba(0,0,0,0.10)" : "rgba(255,255,255,0.10)";
-        g.strokeStyle = "rgba(0,0,0,0.22)";
-        g.beginPath();
-        g.arc(x + shift, y, scaleSize * 0.55, 0, Math.PI);
-        g.fill();
-        g.stroke();
+            g.fillStyle = Math.random() < 0.5 ? "rgba(0,0,0,0.10)" : "rgba(255,255,255,0.10)";
+            g.strokeStyle = "rgba(0,0,0,0.22)";
+            g.beginPath();
+            g.arc(x + shift, y, scaleSize * 0.55, 0, Math.PI);
+            g.fill();
+            g.stroke();
         }
     }
 
@@ -2771,7 +2760,7 @@ function createDuckTexture(colorAt, scaleSize = 16)
     const texture = gl.createTexture();
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);  
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     gl.generateMipmap(gl.TEXTURE_2D);
@@ -2795,72 +2784,72 @@ const duckTextures = {
 };
 const duckMeshes = {
     sphere: createMesh(createSphere(24, 1)),
-    cylinder: createMesh(createCylinder(16,1)),
+    cylinder: createMesh(createCylinder(16, 1)),
     cone: createMesh(createCone(20, 1)),
     torus: createMesh(createTorus(1, 0.22, 24, 12)),
 };
 const duckParts = {
-    body: { mesh: duckMeshes.sphere,   texture: duckTextures.body, mapping: BUMP_MAPPING, color: [1, 1, 1] },
-    head: { mesh: duckMeshes.sphere,   texture: duckTextures.head, mapping: BUMP_MAPPING, color: [1, 1, 1] },
+    body: { mesh: duckMeshes.sphere, texture: duckTextures.body, mapping: BUMP_MAPPING, color: [1, 1, 1] },
+    head: { mesh: duckMeshes.sphere, texture: duckTextures.head, mapping: BUMP_MAPPING, color: [1, 1, 1] },
     neck: { mesh: duckMeshes.cylinder, texture: duckTextures.head, mapping: BUMP_MAPPING, color: [1, 1, 1] },
-    wing: { mesh: duckMeshes.sphere,   texture: duckTextures.wing, mapping: BUMP_MAPPING, color: [1, 1, 1] },
-    tail: { mesh: duckMeshes.cone,     texture: duckTextures.tail, mapping: BUMP_MAPPING, color: [1, 1, 1] },
-    ring: { mesh: duckMeshes.torus,    texture: duckTextures.head, mapping: TREE_COLOR,   color: [0.95, 0.95, 0.92] },
-    bill: { mesh: duckMeshes.sphere,   texture: duckTextures.head, mapping: TREE_COLOR,   color: [0.85, 0.72, 0.15] },
-    leg:  { mesh: duckMeshes.cylinder, texture: duckTextures.head, mapping: TREE_COLOR,   color: [0.92, 0.48, 0.10] },
-    foot: { mesh: duckMeshes.cone,     texture: duckTextures.head, mapping: TREE_COLOR,   color: [0.92, 0.48, 0.10] },
-    eye:  { mesh: duckMeshes.sphere,   isEye: true },
+    wing: { mesh: duckMeshes.sphere, texture: duckTextures.wing, mapping: BUMP_MAPPING, color: [1, 1, 1] },
+    tail: { mesh: duckMeshes.cone, texture: duckTextures.tail, mapping: BUMP_MAPPING, color: [1, 1, 1] },
+    ring: { mesh: duckMeshes.torus, texture: duckTextures.head, mapping: TREE_COLOR, color: [0.95, 0.95, 0.92] },
+    bill: { mesh: duckMeshes.sphere, texture: duckTextures.head, mapping: TREE_COLOR, color: [0.85, 0.72, 0.15] },
+    leg: { mesh: duckMeshes.cylinder, texture: duckTextures.head, mapping: TREE_COLOR, color: [0.92, 0.48, 0.10] },
+    foot: { mesh: duckMeshes.cone, texture: duckTextures.head, mapping: TREE_COLOR, color: [0.92, 0.48, 0.10] },
+    eye: { mesh: duckMeshes.sphere, isEye: true },
 };
 const DUCK_SCALE = 0.5;
 const ducks = [];
 function addDuck(x, z, heading, mode) {
-  const duck = createDuck(duckParts, [x, 0.8, z]);
-  duck.heading = heading;
-  duck.scale = DUCK_SCALE * duckRand(0.9, 1.1);
+    const duck = createDuck(duckParts, [x, 0.8, z]);
+    duck.heading = heading;
+    duck.scale = DUCK_SCALE * duckRand(0.9, 1.1);
 
-  const nodes = {};
-  for (const name of ["body", "neck", "head", "tail", "legL", "legR", "shinL", "shinR", "footL", "footR"]) {
-    nodes[name] = findNode(duck.body, name);
-    nodes[name].angles = nodes[name].angles || [0, 0, 0];
-  }
+    const nodes = {};
+    for (const name of ["body", "neck", "head", "tail", "legL", "legR", "shinL", "shinR", "footL", "footR"]) {
+        nodes[name] = findNode(duck.body, name);
+        nodes[name].angles = nodes[name].angles || [0, 0, 0];
+    }
 
-  const ai = {
-    mode,
-    target: [x, z],
-    timer: duckRand(10, 30),
-    stridePhase: duckRand(0, 6.28),
-    dip: 0, dipTarget: 0, dipTimer: duckRand(1, 5),
-    speedFactor: duckRand(0.85, 1.15),
-    stuck: 0,
-    holding: false,
-    holdAfter: false,
-    walkBlend: 1, 
-    eatTimer: 0,
-    foodTarget: null
-  };
-  ducks.push({ duck, ai, nodes });
+    const ai = {
+        mode,
+        target: [x, z],
+        timer: duckRand(10, 30),
+        stridePhase: duckRand(0, 6.28),
+        dip: 0, dipTarget: 0, dipTimer: duckRand(1, 5),
+        speedFactor: duckRand(0.85, 1.15),
+        stuck: 0,
+        holding: false,
+        holdAfter: false,
+        walkBlend: 1,
+        eatTimer: 0,
+        foodTarget: null
+    };
+    ducks.push({ duck, ai, nodes });
 }
 const DUCK_WATER_Y = -0.1;
 const DUCK_GROUND_Y = 0.05;
-const duckRand = (a, b) => a + Math.random()*(b-a);
-addDuck( 8, 0,  90, "swim");
+const duckRand = (a, b) => a + Math.random() * (b - a);
+addDuck(8, 0, 90, "swim");
 addDuck(-7, 6, 200, "swim");
-addDuck( 0, -20, 0, "walk"); 
+addDuck(0, -20, 0, "walk");
 addDuck(-5, 6, 50, "swim");
-addDuck( 2, -20, 100, "walk"); 
+addDuck(2, -20, 100, "walk");
 function duckHeight(r, S) {
-  const floating = DUCK_WATER_Y + 0.12 * S;
-  const standing = DUCK_GROUND_Y + 0.75 * S;
-  return floating + (standing - floating) * duckSmooth(14.4, 16.6, r);
+    const floating = DUCK_WATER_Y + 0.12 * S;
+    const standing = DUCK_GROUND_Y + 0.75 * S;
+    return floating + (standing - floating) * duckSmooth(14.4, 16.6, r);
 }
 function duckPoint(angle, rMin, rMax) {
-  for (let i = 0; i < 20; i++) {
-    const r = duckRand(rMin, rMax);
-    const x = r * Math.cos(angle), z = r * Math.sin(angle);
-    if (!lamps.some(l => Math.hypot(x - l.x, z - l.z) < 1.5)) return [x, z];
-    angle += duckRand(-0.2, 0.2);
-  }
-  return [rMax * Math.cos(angle), rMax * Math.sin(angle)];
+    for (let i = 0; i < 20; i++) {
+        const r = duckRand(rMin, rMax);
+        const x = r * Math.cos(angle), z = r * Math.sin(angle);
+        if (!lamps.some(l => Math.hypot(x - l.x, z - l.z) < 1.5)) return [x, z];
+        angle += duckRand(-0.2, 0.2);
+    }
+    return [rMax * Math.cos(angle), rMax * Math.sin(angle)];
 }
 
 function findClosestAvailableDuck(food) {
@@ -2888,7 +2877,7 @@ function findClosestAvailableDuck(food) {
             duck: d,
             distance: distance
         });
-        
+
     }
 
     if (candidates.length === 0) return null;
@@ -2943,8 +2932,7 @@ function assignDuckFood() {
     }
 }
 
-function updateDuck(d, dt, t)
-{
+function updateDuck(d, dt, t) {
     const duck = d.duck;
     const ai = d.ai;
     const duckNodes = d.nodes;
@@ -3327,19 +3315,16 @@ function updateDuck(d, dt, t)
 }
 
 function separateDucks() {
-    for (let i = 0; i < ducks.length; i++) 
-    {
-        for (let j = i + 1; j < ducks.length; j++) 
-        {
-        const a = ducks[i].duck, b = ducks[j].duck;
+    for (let i = 0; i < ducks.length; i++) {
+        for (let j = i + 1; j < ducks.length; j++) {
+            const a = ducks[i].duck, b = ducks[j].duck;
             const minDist = 2.2 * (a.scale + b.scale) / 2;
             const dx = b.position[0] - a.position[0], dz = b.position[2] - a.position[2];
             const dist = Math.hypot(dx, dz) || 0.001;
-            if (dist < minDist) 
-            {
+            if (dist < minDist) {
                 const push = (minDist - dist) / 2;
-                a.position[0] -= dx / dist * push;  a.position[2] -= dz / dist * push;
-                b.position[0] += dx / dist * push;  b.position[2] += dz / dist * push;
+                a.position[0] -= dx / dist * push; a.position[2] -= dz / dist * push;
+                b.position[0] += dx / dist * push; b.position[2] += dz / dist * push;
             }
         }
     }
@@ -3356,20 +3341,18 @@ function updateDucks(dt, t) {
     separateDucks();
 }
 
-function feedDucks(target)
-{
+function feedDucks(target) {
     const i = Math.floor(Math.random() * ducks.length);
     ducks[i].ai.mode = "toFood";
-    ducks[i].ai.dipTarget  = 1;
+    ducks[i].ai.dipTarget = 1;
     ducks[i].dipTimer = 2;
     ducks[i].ai.target = [target.x, target.z];
     ducks[i].ai.custom = true;
     ducks[i].ai.stuck = 0;
 }
-function duckShelter(d, target)
-{
+function duckShelter(d, target) {
     d.ai.target = target;
-    d.ai.dipTarget  = 0;
+    d.ai.dipTarget = 0;
     d.ai.custom = true;
     d.ai.holdAfter = true;
     d.ai.holding = false;
@@ -3377,8 +3360,7 @@ function duckShelter(d, target)
 }
 function duckRelease() {
     console.log("releasing ducks from shelter");
-    for(const d of ducks)
-    {
+    for (const d of ducks) {
         const p = d.duck.position;
         d.ai.holding = false;
         d.ai.holdAfter = false;
@@ -3389,8 +3371,7 @@ function duckRelease() {
         d.ai.stuck = 0;
     }
 }
-function sendDucksToShelter()
-{   
+function sendDucksToShelter() {
     duckFoodPieces.length = 0;
     duckFoodGroups.length = 0;
 
@@ -3411,198 +3392,198 @@ function sendDucksToShelter()
 // Render loop
 let lastTime = 0;
 function render(time) {
-  const t = time / 1000;
-  const dt = Math.min(t - lastTime, 0.1);   // seconds since the last frame (capped if the tab was hidden)
-  lastTime = t;
-  updateDucks(dt, t);
-  // time of day: moves forward by itself, unless paused or the slider is being dragged
-  if (timePlaying && !draggingTime) cycleTime = (cycleTime + dt) % CYCLE;
-  updateSunAndMoon(cycleTime);
-  updateTimeUI();
-  updateWind(t);
-  updateSky();
-  updateFlight(dt);
-  keepCameraAboveGround(); 
-  updateCompass();
-  // generate the shadow map from the light's perspective
-  const lightSpaceMatrix = getLightSpaceMatrix();
-  renderShadowMap(lightSpaceMatrix);
-  console.log("Shadow pass error:", gl.getError());
-  // render the scene from the camera's perspective
-  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const t = time / 1000;
+    const dt = Math.min(t - lastTime, 0.1);   // seconds since the last frame (capped if the tab was hidden)
+    lastTime = t;
+    updateDucks(dt, t);
+    // time of day: moves forward by itself, unless paused or the slider is being dragged
+    if (timePlaying && !draggingTime) cycleTime = (cycleTime + dt) % CYCLE;
+    updateSunAndMoon(cycleTime);
+    updateTimeUI();
+    updateWind(t);
+    updateSky();
+    updateFlight(dt);
+    keepCameraAboveGround();
+    updateCompass();
+    // generate the shadow map from the light's perspective
+    const lightSpaceMatrix = getLightSpaceMatrix();
+    renderShadowMap(lightSpaceMatrix);
+    console.log("Shadow pass error:", gl.getError());
+    // render the scene from the camera's perspective
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     // Send the light-space matrix to the main shader
-  gl.uniformMatrix4fv(uLightSpaceMatrix,false,lightSpaceMatrix);
-  // Bind the shadow map to texture unit 1
-  gl.activeTexture(gl.TEXTURE1);
-  gl.bindTexture(gl.TEXTURE_2D,shadowMap.depthTexture);
-  gl.uniform1i(uShadowMap, 1);
-  // Restore texture unit 0 for regular textures
-  gl.activeTexture(gl.TEXTURE0);
-  // camera: spin and tilt around the scene, then (if dragged past level) look up
-  const tilt = Math.max(dragRotX, MIN_TILT);
-  const lookUp = Math.min(dragRotX - MIN_TILT, 0);       // 0, or negative when looking up
-  rotation = multiply(rotateX(tilt), rotateY(dragRotY));   // spin around the vertical axis, then tilt down
-  // orbit around `focus` instead of the middle: move the scene so the focus point is where the middle was
-  // (view * rotation * translate(-focus) = view with an extra move of -(rotation * focus))
-  const f = transformPoint(rotation, focus);
-  view = multiply(rotateX(lookUp), translate(camX - f[0], camY - f[1], camZ - f[2]));
-  cameraTurn = multiply(rotateX(lookUp), rotation);
-  if (walking) {
-    // first person: turn the world around the eye, then move the eye to the middle
-    //   view * rotation = R * T(-eye), written as T(-(R * eye)) * R
-    if (!obstacles) obstacles = getObstacles();
-    updateWalker(walker, walkKeys, dt, obstacles);
-    rotation = multiply(rotateX(walker.pitch), rotateY(walker.yaw));
-    const e = transformPoint(rotation, walkerEye(walker));
-    view = translate(-e[0], -e[1], -e[2]);
-    cameraTurn = rotation;
-  }
-  drawSky(t);
-  gl.uniformMatrix4fv(uProjection, false, projection);
-  // update the lighting based on the sun and moon positions
-  updateLighting();
-  updateLamps();
+    gl.uniformMatrix4fv(uLightSpaceMatrix, false, lightSpaceMatrix);
+    // Bind the shadow map to texture unit 1
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, shadowMap.depthTexture);
+    gl.uniform1i(uShadowMap, 1);
+    // Restore texture unit 0 for regular textures
+    gl.activeTexture(gl.TEXTURE0);
+    // camera: spin and tilt around the scene, then (if dragged past level) look up
+    const tilt = Math.max(dragRotX, MIN_TILT);
+    const lookUp = Math.min(dragRotX - MIN_TILT, 0);       // 0, or negative when looking up
+    rotation = multiply(rotateX(tilt), rotateY(dragRotY));   // spin around the vertical axis, then tilt down
+    // orbit around `focus` instead of the middle: move the scene so the focus point is where the middle was
+    // (view * rotation * translate(-focus) = view with an extra move of -(rotation * focus))
+    const f = transformPoint(rotation, focus);
+    view = multiply(rotateX(lookUp), translate(camX - f[0], camY - f[1], camZ - f[2]));
+    cameraTurn = multiply(rotateX(lookUp), rotation);
+    if (walking) {
+        // first person: turn the world around the eye, then move the eye to the middle
+        //   view * rotation = R * T(-eye), written as T(-(R * eye)) * R
+        if (!obstacles) obstacles = getObstacles();
+        updateWalker(walker, walkKeys, dt, obstacles);
+        rotation = multiply(rotateX(walker.pitch), rotateY(walker.yaw));
+        const e = transformPoint(rotation, walkerEye(walker));
+        view = translate(-e[0], -e[1], -e[2]);
+        cameraTurn = rotation;
+    }
+    drawSky(t);
+    gl.uniformMatrix4fv(uProjection, false, projection);
+    // update the lighting based on the sun and moon positions
+    updateLighting();
+    updateLamps();
     // Update procedural water
     gl.uniform1f(uTime, t);
-    gl.uniform3f(uWaterColor,0.16, 0.32, 0.25);
-  gl.activeTexture(gl.TEXTURE0);
-//   for (const { mesh, texture, animatedTexture, mapping, offset } of objects) {
+    gl.uniform3f(uWaterColor, 0.16, 0.32, 0.25);
+    gl.activeTexture(gl.TEXTURE0);
+    //   for (const { mesh, texture, animatedTexture, mapping, offset } of objects) {
     // Only show the sun during daytime
 
-  // winter: snow builds up and the aspens lose their leaves; summer: the reverse.
-  // Each changes by a small steady step every frame (dt / seconds), then is kept between 0 and 1.
-  if (snowing) snowAmount += dt / SNOW_BUILD_SECONDS;
-  else snowAmount -= dt / SNOW_MELT_SECONDS;
+    // winter: snow builds up and the aspens lose their leaves; summer: the reverse.
+    // Each changes by a small steady step every frame (dt / seconds), then is kept between 0 and 1.
+    if (snowing) snowAmount += dt / SNOW_BUILD_SECONDS;
+    else snowAmount -= dt / SNOW_MELT_SECONDS;
 
-  // LEAVES and FLOWERS for each season
-  const leavesBefore = leafAmount;
-  if (season === "spring" || season === "summer") {
-    leafAmount += dt / LEAF_GROW_SECONDS;                  // new green leaves come back one by one
-    autumnAmount -= dt / LEAF_TURN_SECONDS;                // (and are green)
-    if (season === "spring") bloomAmount += dt / BLOOM_SECONDS;   // flowers pop up at random
-  } else if (season === "fall") {
-    autumnAmount += dt / LEAF_TURN_SECONDS;                // turn yellow first...
-    if (autumnAmount > 0.7) {
-      // ...then drop: the stronger the wind, the faster they come off
-      leafAmount -= dt / FALL_LEAF_SECONDS * (0.4 + 1.6 * WIND.strength);
-    }
-    bloomAmount -= dt / WITHER_SECONDS;
-  } else {                                                 // winter: bare trees
-    leafAmount -= dt / LEAF_FALL_SECONDS;
-    bloomAmount -= dt / WITHER_SECONDS;
-  }
-  snowAmount = Math.min(1, Math.max(0, snowAmount));
-  leafAmount = Math.min(1, Math.max(0, leafAmount));
-  autumnAmount = Math.min(1, Math.max(0, autumnAmount));
-  bloomAmount = Math.min(1, Math.max(0, bloomAmount));
-  gl.uniform1f(uSnow, snowAmount);
-  gl.uniform1f(uLeaves, leafAmount);
-  gl.uniform1f(uAutumn, autumnAmount);
-  dropFallingLeaves(leavesBefore - leafAmount);
-
-  // POND: in winter the fountain winds down first, and the pond slowly freezes from the shore in.
-  // In summer the ice melts, and the fountain starts again once the water is open.
-  if (snowing) {
-    fountainAmount -= dt / FOUNTAIN_FADE_SECONDS;
-    iceAmount += dt / ICE_FREEZE_SECONDS;
-  } else {
-    iceAmount -= dt / ICE_MELT_SECONDS;
-    if (iceAmount <= 0) fountainAmount += dt / FOUNTAIN_FADE_SECONDS;
-  }
-  iceAmount = Math.min(1, Math.max(0, iceAmount));
-  fountainAmount = Math.min(1, Math.max(0, fountainAmount));
-  gl.uniform1f(uIce, iceAmount);
-  gl.uniform1f(uFountain, fountainAmount);
-
-  // no snow settles under the house roof
-  gl.uniform4f(uShelter, HOUSE_SHELTER.x0, HOUSE_SHELTER.z0, HOUSE_SHELTER.x1, HOUSE_SHELTER.z1);
-  gl.uniform1f(uShelterY, HOUSE_SHELTER.roofBottom);
-  gl.activeTexture(gl.TEXTURE0);
-  for (const { mesh, texture, animatedTexture, mapping, offset } of objects) {
-
-    // Hide celestial objects during overcast winter weather
-    if (snowing && (mesh === sunMesh || mesh === moonMesh)) continue;
-
-    // Normal day/night visibility
-    if (mesh === sunMesh && !isDaytime) continue;
-    if (mesh === moonMesh && isDaytime) continue;
-    if (animatedTexture) updateAnimatedTexture(animatedTexture);
-    // world-space model matrix for shadow calculation
-    const cylinderTransform = mesh === fountainCylinderMesh
-        ? multiply(translate(...offset), scale(0.15, 0.23, 0.15))
-        : translate(...offset);
-
-    gl.uniformMatrix4fv(uModel, false, cylinderTransform);
-    // sun and moon is independent of the camera, so they don't rotate with it. The rest of the scene does rotate with the camera.
-    if (mesh === sunMesh || mesh === moonMesh) {
-      const model = multiply(cameraTurn, translate(...offset));
-      gl.uniformMatrix4fv(uModelView, false, model);
-    } else {
-        let model;
-        if (mesh === fountainCylinderMesh) {
-            model = multiply(rotation,
-                multiply(translate(...offset), scale(0.15, 0.23, 0.15)));
-        } else {
-            model = multiply(rotation, translate(...offset));
+    // LEAVES and FLOWERS for each season
+    const leavesBefore = leafAmount;
+    if (season === "spring" || season === "summer") {
+        leafAmount += dt / LEAF_GROW_SECONDS;                  // new green leaves come back one by one
+        autumnAmount -= dt / LEAF_TURN_SECONDS;                // (and are green)
+        if (season === "spring") bloomAmount += dt / BLOOM_SECONDS;   // flowers pop up at random
+    } else if (season === "fall") {
+        autumnAmount += dt / LEAF_TURN_SECONDS;                // turn yellow first...
+        if (autumnAmount > 0.7) {
+            // ...then drop: the stronger the wind, the faster they come off
+            leafAmount -= dt / FALL_LEAF_SECONDS * (0.4 + 1.6 * WIND.strength);
         }
-        gl.uniformMatrix4fv(uModelView, false, multiply(view, model));
+        bloomAmount -= dt / WITHER_SECONDS;
+    } else {                                                 // winter: bare trees
+        leafAmount -= dt / LEAF_FALL_SECONDS;
+        bloomAmount -= dt / WITHER_SECONDS;
     }
-    gl.uniform1i(uMapping, mapping);
-    gl.uniform1f(uSpecular, (mesh === mountainMesh || mesh === hillRingMesh) ? 0.0 : 1.0);   // rock is matte: no shiny highlights
-    if (mesh === fountainDiskMesh || mesh === fountainCylinderMesh) {
-        gl.uniform1f(uShadowStrength, 0.0);
+    snowAmount = Math.min(1, Math.max(0, snowAmount));
+    leafAmount = Math.min(1, Math.max(0, leafAmount));
+    autumnAmount = Math.min(1, Math.max(0, autumnAmount));
+    bloomAmount = Math.min(1, Math.max(0, bloomAmount));
+    gl.uniform1f(uSnow, snowAmount);
+    gl.uniform1f(uLeaves, leafAmount);
+    gl.uniform1f(uAutumn, autumnAmount);
+    dropFallingLeaves(leavesBefore - leafAmount);
+
+    // POND: in winter the fountain winds down first, and the pond slowly freezes from the shore in.
+    // In summer the ice melts, and the fountain starts again once the water is open.
+    if (snowing) {
+        fountainAmount -= dt / FOUNTAIN_FADE_SECONDS;
+        iceAmount += dt / ICE_FREEZE_SECONDS;
     } else {
-        gl.uniform1f(uShadowStrength, snowing ? 0.0 : 1.0);
+        iceAmount -= dt / ICE_MELT_SECONDS;
+        if (iceAmount <= 0) fountainAmount += dt / FOUNTAIN_FADE_SECONDS;
     }
-    if (mesh === pondRocksMesh) {
-        gl.uniform3f(uColor, 0.34, 0.32, 0.29);
-    }
-    if (mesh === fountainCylinderMesh) {
-        gl.uniform3f(uColor, 0.35, 0.38, 0.34);
-    }
-    if (mesh === pondMesh) {
-        gl.enable(gl.BLEND);
-        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-        gl.depthMask(false);
-    }
+    iceAmount = Math.min(1, Math.max(0, iceAmount));
+    fountainAmount = Math.min(1, Math.max(0, fountainAmount));
+    gl.uniform1f(uIce, iceAmount);
+    gl.uniform1f(uFountain, fountainAmount);
 
-    gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.bindVertexArray(mesh.vao);
-    gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
+    // no snow settles under the house roof
+    gl.uniform4f(uShelter, HOUSE_SHELTER.x0, HOUSE_SHELTER.z0, HOUSE_SHELTER.x1, HOUSE_SHELTER.z1);
+    gl.uniform1f(uShelterY, HOUSE_SHELTER.roofBottom);
+    gl.activeTexture(gl.TEXTURE0);
+    for (const { mesh, texture, animatedTexture, mapping, offset } of objects) {
 
-    if (mesh === pondMesh) {
-        gl.depthMask(true);
-        gl.disable(gl.BLEND);
+        // Hide celestial objects during overcast winter weather
+        if (snowing && (mesh === sunMesh || mesh === moonMesh)) continue;
+
+        // Normal day/night visibility
+        if (mesh === sunMesh && !isDaytime) continue;
+        if (mesh === moonMesh && isDaytime) continue;
+        if (animatedTexture) updateAnimatedTexture(animatedTexture);
+        // world-space model matrix for shadow calculation
+        const cylinderTransform = mesh === fountainCylinderMesh
+            ? multiply(translate(...offset), scale(0.15, 0.23, 0.15))
+            : translate(...offset);
+
+        gl.uniformMatrix4fv(uModel, false, cylinderTransform);
+        // sun and moon is independent of the camera, so they don't rotate with it. The rest of the scene does rotate with the camera.
+        if (mesh === sunMesh || mesh === moonMesh) {
+            const model = multiply(cameraTurn, translate(...offset));
+            gl.uniformMatrix4fv(uModelView, false, model);
+        } else {
+            let model;
+            if (mesh === fountainCylinderMesh) {
+                model = multiply(rotation,
+                    multiply(translate(...offset), scale(0.15, 0.23, 0.15)));
+            } else {
+                model = multiply(rotation, translate(...offset));
+            }
+            gl.uniformMatrix4fv(uModelView, false, multiply(view, model));
+        }
+        gl.uniform1i(uMapping, mapping);
+        gl.uniform1f(uSpecular, (mesh === mountainMesh || mesh === hillRingMesh) ? 0.0 : 1.0);   // rock is matte: no shiny highlights
+        if (mesh === fountainDiskMesh || mesh === fountainCylinderMesh) {
+            gl.uniform1f(uShadowStrength, 0.0);
+        } else {
+            gl.uniform1f(uShadowStrength, snowing ? 0.0 : 1.0);
+        }
+        if (mesh === pondRocksMesh) {
+            gl.uniform3f(uColor, 0.34, 0.32, 0.29);
+        }
+        if (mesh === fountainCylinderMesh) {
+            gl.uniform3f(uColor, 0.35, 0.38, 0.34);
+        }
+        if (mesh === pondMesh) {
+            gl.enable(gl.BLEND);
+            gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+            gl.depthMask(false);
+        }
+
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+        gl.bindVertexArray(mesh.vao);
+        gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
+
+        if (mesh === pondMesh) {
+            gl.depthMask(true);
+            gl.disable(gl.BLEND);
+        }
     }
-  }
-  gl.uniform1f(uSpecular, 1.0);
-  // trees and street lights (trees.js)
-  drawPondRocks();
-  drawForest(forest, treeParts, drawPart, WIND);
-  drawDandelions(dandelions, flowerParts, drawPart, bloomAmount, WIND);   // spring flowers (daisies)
-  if (walking) drawShoes(walker, shoeParts, drawPart);   // your own shoes (walking mode)
-  drawLamps(lamps, treeParts, drawPart);
-  drawBenches(benches, benchParts, drawPart);
-  for (const d of ducks) drawDuck(d.duck, drawDuckPart);
-  drawDuckEyes();
-  drawDuckFood();
-  drawStars(t);
-  updateSmoke(t);
-  drawSmoke();
-  drawFountainStream(t);
-  drawFountain(t);
-  if(reflectionFrame++ % REFLECTION_UPDATE_EVERY === 0) updateReflectionCube(t);
-  drawGlass();
-  // particle systems (particles.js)
-  if (snowing) {
-    updateSnow(snow, dt, t, HOUSE_SHELTER, SMOKE.wind);
-    drawParticles(snow);
-  }
-  // falling leaves: the same color as the leaves on the trees (green ... golden)
-  updateFallingLeaves(fallingLeaves, dt, t, SMOKE.wind);
-  const g = autumnAmount;
-  fallingLeaves.color = [0.30 + 0.62 * g, 0.50 + 0.08 * g, 0.15 - 0.11 * g];
-  drawParticles(fallingLeaves);
-  requestAnimationFrame(render);
+    gl.uniform1f(uSpecular, 1.0);
+    // trees and street lights (trees.js)
+    drawPondRocks();
+    drawForest(forest, treeParts, drawPart, WIND);
+    drawDandelions(dandelions, flowerParts, drawPart, bloomAmount, WIND);   // spring flowers (daisies)
+    if (walking) drawShoes(walker, shoeParts, drawPart);   // your own shoes (walking mode)
+    drawLamps(lamps, treeParts, drawPart);
+    drawBenches(benches, benchParts, drawPart);
+    for (const d of ducks) drawDuck(d.duck, drawDuckPart);
+    drawDuckEyes();
+    drawDuckFood();
+    drawStars(t);
+    updateSmoke(t);
+    drawSmoke();
+    drawFountainStream(t);
+    drawFountain(t);
+    if (reflectionFrame++ % REFLECTION_UPDATE_EVERY === 0) updateReflectionCube(t);
+    drawGlass();
+    // particle systems (particles.js)
+    if (snowing) {
+        updateSnow(snow, dt, t, HOUSE_SHELTER, SMOKE.wind);
+        drawParticles(snow);
+    }
+    // falling leaves: the same color as the leaves on the trees (green ... golden)
+    updateFallingLeaves(fallingLeaves, dt, t, SMOKE.wind);
+    const g = autumnAmount;
+    fallingLeaves.color = [0.30 + 0.62 * g, 0.50 + 0.08 * g, 0.15 - 0.11 * g];
+    drawParticles(fallingLeaves);
+    requestAnimationFrame(render);
 }
 requestAnimationFrame(render);
