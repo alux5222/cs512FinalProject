@@ -84,7 +84,27 @@
             height: 100%;
             object-fit: contain;
         }
-    </style>
+        
+        #feedDuckBtn {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+
+            padding: 10px 18px;
+            border: none;
+            border-radius: 10px;
+
+            background: rgba(255, 255, 255, 0.85);
+            color: black;
+            cursor: pointer;
+            font-size: 15px;
+        }
+
+        #feedDuckBtn.active {
+            background: #287a46;
+            color: white;
+        }
+        </style>
 </head>
 
 <body>
@@ -101,6 +121,10 @@
         <button id="winterBtn" title="Winter"><img src="images/winter.png" alt="Winter"></button>
     </div>
 
+    <button id="feedDuckBtn">
+    Feed Ducks
+    </button>
+    
     <script src="transforms.js"></script>
     <script src="models.js"></script>
     <script src="trees.js"></script>

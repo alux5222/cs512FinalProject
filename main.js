@@ -1251,7 +1251,7 @@ const moonMesh = createMesh(createSphere(100,23.5));
 const starMesh = createStarMesh(createStars(2500, 700));
 const skyMesh = createMesh(createSphere(64, 900));
 const benchMesh = createMesh(createCube());
-
+const duckFoodMesh = createMesh(createSphere(12,1.0));
 const fountainDiskMesh = createMesh(createDisk(PondRadius,128));
 const fountainCylinderMesh = createMesh(createCylinder(64));
 function loadTexture(url) {
@@ -1268,6 +1268,28 @@ function loadTexture(url) {
   };
   image.src = url;
   return texture;
+}
+
+const duckFoodPart = {
+    mesh: duckFoodMesh,
+    texture: null,
+    mapping: 2,
+    color: [0.76, 0.52, 0.25]
+};
+function drawDuckFood() {
+
+    if (duckTarget === null) return;
+
+    const model = multiply(
+        translate(
+            duckTarget.x,
+            duckTarget.y + 0.5,
+            duckTarget.z
+        ),
+        scale(0.5, 0.5, 0.5)
+    );
+
+    drawPart(duckFoodPart, model);
 }
 const groundTexture = loadTexture("images/mudground.webp");
 const pavementTexture = loadTexture("images/pavement.webp");
@@ -1615,7 +1637,16 @@ function keepCameraAboveGround() {
 }
 
 let mouseDown = false, lastX, lastY;
-canvas.addEventListener("mousedown", e => { mouseDown = true; lastX = e.clientX; lastY = e.clientY; });
+
+canvas.addEventListener("mousedown", e => {
+
+    if (feedingMode) return;
+
+    mouseDown = true;
+    lastX = e.clientX;
+    lastY = e.clientY;
+});
+
 window.addEventListener("mouseup", () => mouseDown = false);
 window.addEventListener("mousemove", e => {
   if (!mouseDown) return;
@@ -1687,6 +1718,74 @@ function rayThroughPixel(px, py) {
   return { origin, dir: dir.map(v => v / len) };
 }
 
+// selected destination for the duck
+let duckTarget = null;
+
+// calculate where the ray intersects the pond.
+function hitPond(ray) {
+    const pondY = -0.1
+
+    //reject rays parallel to the pond surface
+    const t = (pondY - ray.origin[1]) / ray.dir[1];
+
+    // reject intersection behind the camera
+    if (t < 0) return null;
+
+    // calculate the world-space intersection
+    const x = ray.origin[0] + t * ray.dir[0];
+    const z = ray.origin[2] + t * ray.dir[2];
+
+    // reject position outside the pond
+    if (Math.hypot(x, z) > PondRadius) return null;
+
+    return { x: x, y: pondY, z: z };
+}
+
+let feedingMode = false;
+
+const feedDuckBtn =
+    document.getElementById("feedDuckBtn");
+
+feedDuckBtn.addEventListener("click", () => {
+
+    feedingMode = !feedingMode;
+
+    feedDuckBtn.classList.toggle(
+        "active",
+        feedingMode
+    );
+
+    feedDuckBtn.textContent = feedingMode
+        ? "Click on the Pond"
+        : "Feed Ducks";
+
+    canvas.style.cursor = feedingMode
+        ? "crosshair"
+        : "default";
+});
+canvas.addEventListener("click", event => {
+
+    if (!feedingMode) return;
+
+    // Disable feeding while the pond is freezing
+    if (snowing || iceAmount > 0) return;
+
+    // Reuse existing ray-casting function
+    const ray = rayThroughPixel(
+        event.clientX,
+        event.clientY
+    );
+
+    // Calculate the intersection with the pond
+    const position = hitPond(ray);
+
+    if (position === null) return;
+
+    duckTarget = position;
+
+    console.log("Duck target:", duckTarget);
+});
+
 // Ray-sphere intersection: distance along the ray to the sphere, or -1 if it misses
 function hitSphere(ray, center, radius) {
   const oc = [ray.origin[0] - center[0], ray.origin[1] - center[1], ray.origin[2] - center[2]];
@@ -1699,6 +1798,7 @@ function hitSphere(ray, center, radius) {
 }
 
 canvas.addEventListener("dblclick", e => {
+  if (feedingMode) return;   // don't fly in while feeding the ducks
   if (zoomedIn) { flyHome(); return; }       // double-click again: fly back out
 
   const ray = rayThroughPixel(e.clientX, e.clientY);
@@ -1864,6 +1964,7 @@ function renderShadowMap(lightSpaceMatrix) {
     }
     drawForest(forest, treeParts, drawShadowPart);
     drawLamps(lamps, treeParts, drawShadowPart);
+    drawDuckFood();
     drawDuck(duck, drawShadowPart);
     drawBenches(benches, benchParts, drawShadowPart);
 
