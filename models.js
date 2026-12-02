@@ -582,23 +582,61 @@ function createMountain(width = 50, depth = 12, segments = 100) {
         );
     }
 
-    function getHeight(x, z) {
+    // Shape of the Sandia Mountains as seen from the UNM duck pond (looking north-east):
+    //  - one long ridge (x runs north on the left -> south on the right)
+    //  - the highest part is Sandia Crest on the left, the top is long and fairly flat
+    //    (a limestone cap), and it slopes down to the right to Tijeras Canyon (a low notch),
+    //    with the lower, rounder Manzanita mountains after it
+    //  - the face toward the city (the front) is steep with rocky granite ribs,
+    //    the back side is a gentle slope
+    function smoothstep(a, b, v) {
+        const t = Math.min(Math.max((v - a) / (b - a), 0), 1);
+        return t * t * (3 - 2 * t);
+    }
 
-        // Several mountain peaks along the ridge
-        // Taller peaks spread across the wider mountain range
-        // Smaller, more natural distant mountain peaks
-      const peak1 = 10.0 * Math.exp(-Math.pow((x + 110) / 32, 2));
-      const peak2 = 12.0 * Math.exp(-Math.pow((x + 65) / 30, 2));
-      const peak3 = 9.0  * Math.exp(-Math.pow((x + 15) / 38, 2));
-      const peak4 = 13.0 * Math.exp(-Math.pow((x - 40) / 34, 2));
-      const peak5 = 9.0  * Math.exp(-Math.pow((x - 85) / 38, 2));
-      const peak6 = 14.0 * Math.exp(-Math.pow((x - 120) / 30, 2));
-      const ridge = peak1 + peak2 + peak3 + peak4 + peak5 + peak6;
-        // Fade mountain height towards the front and back
-        const depthFactor = Math.sin(Math.PI * z / depth);
-        // Add subtle rocky variation
-        const rockyDetail = noise(x, z) * 3;
-        return Math.max(0,ridge * depthFactor + rockyDetail * depthFactor);
+    // height of the ridge top along x
+    function ridgeLine(x) {
+        // main block: rises quickly at the north end, ends at Tijeras Canyon (x ~ 75)
+        const block = smoothstep(-150, -115, x) * (1 - smoothstep(55, 85, x));
+        // the top: highest at the crest (x ~ -60), slowly lower toward the south
+        const top = 13.5 - 0.022 * (x + 60) + 1.6 * Math.exp(-Math.pow((x + 60) / 18, 2))   // Sandia Crest
+                  + 0.8 * Math.exp(-Math.pow((x + 95) / 12, 2))                                // North Sandia Peak
+                  + 0.6 * Math.exp(-Math.pow((x - 30) / 14, 2));                               // South Sandia Peak
+        const sandias = block * top;
+        // Manzanitas: low and round, south of the canyon
+        const manzanitas = 6.0 * smoothstep(85, 110, x) * (0.8 + 0.2 * Math.sin(x * 0.06));
+        // low foothills north of the crest
+        const north = 3.0 * (1 - smoothstep(-150, -120, x));
+        return Math.max(sandias, manzanitas, north);
+    }
+
+    // cross section: 0 at the back (z = 0) and the front (z = depth), 1 at the ridge top.
+    // the top sits close to the front, so the front (west) face is steep and the back is gentle.
+    function crossSection(z) {
+        const u = z / depth;
+        const c = 0.62;
+        if (u < c) return Math.sin(Math.PI / 2 * u / c);
+        return Math.pow(Math.cos(Math.PI / 2 * (u - c) / (1 - c)), 1.3);
+    }
+
+    function getHeight(x, z) {
+        const ridge = ridgeLine(x);
+        const across = crossSection(z);
+        let h = ridge * across;
+
+        // flat-ish top: squash the last bit near the ridge line (the limestone cap)
+        const cap = ridge * 0.93;
+        if (h > cap) h = cap + (h - cap) * 0.35;
+
+        // granite ribs and gullies running down the steep front face
+        const u = z / depth;
+        const front = smoothstep(0.55, 0.85, u) * (1 - smoothstep(0.92, 1.0, u));
+        const ribs = (Math.abs(Math.sin(x * 0.45 + Math.sin(x * 0.13) * 2.0)) - 0.5) * 1.8;
+
+        // a little rocky noise everywhere
+        const rockyDetail = noise(x, z) * 1.2;
+
+        return Math.max(0, h + (ribs * front + rockyDetail) * across * Math.min(ridge / 8, 1));
     }
     // Generate vertices
     for (let i = 0; i <= segments; i++) {
@@ -1270,3 +1308,64 @@ const REFLECTION_PROJECTION = cubeProjection(0.1, 3000);
 const IDENTITY = [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1];
 
 const reflectionCenter = [ 0, 8, 0];
+
+// A ring of hills all the way around the scene, so the edge of the flat ground is never seen.
+// Seen from above it is a wide band between radius `inner` and `outer`:
+//   it rises from the ground at `inner` to the hill tops around `peak`, then stays high to `outer`.
+// The hill height changes around the circle (bumpy hills), and toward the west (+z side, see the
+// compass in main.js) it flattens out into a long flat-topped mesa, like Albuquerque's West Mesa.
+function createHillRing(inner, peak, outer, angleSegments, radiusSegments) {
+    const positions = [], normals = [], tangents = [], texCoords = [], indices = [];
+
+    function smooth(a, b, v) {
+        const t = Math.min(Math.max((v - a) / (b - a), 0), 1);
+        return t * t * (3 - 2 * t);
+    }
+
+    function getHeight(x, z) {
+        const r = Math.hypot(x, z);
+        const a = Math.atan2(z, x);
+        // how tall the hills are in this direction
+        let top = 20 + 6 * Math.sin(3 * a + 0.5) + 4 * Math.sin(7 * a + 1.3) + 2 * Math.sin(13 * a);
+        // west: a flat-topped mesa
+        const west = Math.pow(Math.max(0, (-0.42 * x + 0.91 * z) / r), 3);
+        top = top * (1 - west) + 15 * west;
+        // across the ring: up from the ground, then a gentle back slope
+        const across = smooth(inner, peak, r) * (1 - 0.25 * smooth(peak + 20, outer, r));
+        // rocky bumps
+        const bumps = Math.sin(x * 0.11 + z * 0.07) * Math.cos(z * 0.09 - x * 0.05) * 3 * (1 - 0.7 * west);
+        return Math.max(0, (top + bumps) * across);
+    }
+
+    for (let i = 0; i <= radiusSegments; i++) {
+        const r = inner + (outer - inner) * i / radiusSegments;
+        for (let j = 0; j <= angleSegments; j++) {
+            const a = 2 * Math.PI * j / angleSegments;
+            const x = r * Math.cos(a), z = r * Math.sin(a);
+            const y = getHeight(x, z);
+            positions.push(x, y, z);
+            // normal from the slope (same way as createMountain)
+            const e = 0.1;
+            const dx = (getHeight(x + e, z) - getHeight(x - e, z)) / (2 * e);
+            const dz = (getHeight(x, z + e) - getHeight(x, z - e)) / (2 * e);
+            const len = Math.hypot(dx, 1, dz);
+            normals.push(-dx / len, 1 / len, -dz / len);
+            tangents.push(-Math.sin(a), 0, Math.cos(a));       // around the circle
+            texCoords.push(j / angleSegments * 60, i / radiusSegments * 4);
+        }
+    }
+    for (let i = 0; i < radiusSegments; i++) {
+        for (let j = 0; j < angleSegments; j++) {
+            const a = i * (angleSegments + 1) + j, b = a + 1;
+            const c = a + angleSegments + 1, d = c + 1;
+            indices.push(a, b, c, b, d, c);
+        }
+    }
+    return {
+        positions: new Float32Array(positions),
+        normals: new Float32Array(normals),
+        tangents: new Float32Array(tangents),
+        texCoords: new Float32Array(texCoords),
+        indices: new Uint16Array(indices)
+    };
+}
