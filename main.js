@@ -1301,7 +1301,7 @@ function loadTexture(url) {
 let duckFoodPieces = [];
 
 const FOOD_COUNT = 25;
-const FOOD_SPREAD = 1.5;
+const FOOD_SPREAD = 0.5;
 const duckFoodPart = {
     mesh: duckFoodMesh,
     texture: null,
@@ -2858,7 +2858,10 @@ function updateDuck(dt, t)
     move.timer -= dt;
     let dx = move.target[0] - p[0];
     let dz = move.target[1] - p[2];
-    if (Math.hypot(dx, dz) < 0.8 * S) 
+    const arrivalDistance =
+    move.mode === "toFood" ? 1.5 * S : 0.8 * S;
+
+    if (Math.hypot(dx, dz) < arrivalDistance)
     {
         if (move.mode === "toFood")
         {
