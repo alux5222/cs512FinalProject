@@ -2811,6 +2811,9 @@ const DUCK_MOVEMENT ={
     dip: 0,
     dipTarget: 0,
     dipTimer: 5,
+    // Duck feeding
+    eatTimer: 0,
+    foodTarget: null
 }
 const DUCK_WATER_Y = -0.1;
 const DUCK_GROUND_Y = 0.05;
@@ -2836,11 +2839,38 @@ function updateDuck(dt, t)
     const angle = Math.atan2(p[2], p[0]);
     const swimming = r < 14.5;
 
+    // Give feeding priority over random movement
+    if (duckTarget !== null && move.foodTarget !== duckTarget) {
+
+        move.foodTarget = duckTarget;
+
+        move.mode = "toFood";
+
+        move.target = [
+            duckTarget.x,
+            duckTarget.z
+        ];
+
+        move.dipTarget = 0;
+        move.eatTimer = 0;
+    }
+
     move.timer -= dt;
-    const dx = move.target[0] - p[0], dz = move.target[1] - p[2];
+    let dx = move.target[0] - p[0];
+    let dz = move.target[1] - p[2];
     if (Math.hypot(dx, dz) < 0.8 * S) 
     {
-        if (move.mode === "swim") 
+        if (move.mode === "toFood")
+        {
+            move.mode = "eating";
+            move.dipTarget = 1;
+            move.dipTimer = 0.8;
+            move.eatTimer = 0;
+        }
+        else if (move.mode === "eating"){
+            
+        }
+        else if (move.mode === "swim") 
         {
             if (move.timer > 0) 
             {
@@ -2878,15 +2908,62 @@ function updateDuck(dt, t)
         }
     }
 
+        // Eating behavior
+    if (move.mode === "eating") {
+
+        move.eatTimer += dt;
+
+        // Eat several pieces every 0.8 seconds
+        if (move.eatTimer >= 0.8) {
+
+            move.eatTimer = 0;
+
+            duckFoodPieces.splice(0, 4);
+
+            // Trigger another head dip
+            move.dipTarget = 1;
+            move.dipTimer = 0.4;
+        }
+
+        // Finished eating
+        if (duckFoodPieces.length === 0) {
+
+            duckTarget = null;
+            move.foodTarget = null;
+
+            move.dipTarget = 0;
+
+            move.mode = "swim";
+            move.timer = duckRand(20, 35);
+
+            move.target = duckPoint(
+                angle + duckRand(-1, 1),
+                6,
+                11.5
+            );
+        }
+    }
+
+    // Recalculate direction if the destination changed
+    dx = move.target[0] - p[0];
+    dz = move.target[1] - p[2];
     duck.heading = (duck.heading % 360 + 360) % 360;
     const wanted = Math.atan2(dx, dz) / DUCK_RAD;
     const turn = ((wanted - duck.heading + 540) % 360) - 180;
     const maxTurn = (swimming ? 60 : 100) * dt;
-    duck.heading += Math.max(-maxTurn, Math.min(maxTurn, turn));
-
+    if (move.mode !== "eating") {
+        duck.heading += Math.max(
+            -maxTurn,
+            Math.min(maxTurn, turn)
+        );
+    }
     let speed = (swimming ? 1.8 : 1.4) * S;
     speed *= Math.max(0.15, 1 - Math.abs(turn) / 100);
     speed *= 1 - 0.7 * move.dip;
+    // Stop moving while eating
+    if (move.mode === "eating") {
+        speed = 0;
+    }
     const h = duck.heading * DUCK_RAD;
     p[0] += Math.sin(h) * speed * dt;
     p[2] += Math.cos(h) * speed * dt;
