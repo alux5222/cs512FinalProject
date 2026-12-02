@@ -1676,6 +1676,10 @@ function setSeason(name) {
   snowing = (season === "winter");
   // the button of the season that is on gets the "active" style (blue border)
   for (const s of SEASONS) document.getElementById(s + "Btn").classList.toggle("active", s === season);
+  if(snowing)
+    sendDucksToShelter();
+  else
+    duckRelease();
 }
 for (const s of SEASONS) document.getElementById(s + "Btn").addEventListener("click", () => setSeason(s));
 
@@ -2209,7 +2213,7 @@ function renderShadowMap(lightSpaceMatrix) {
     }
     drawForest(forest, treeParts, drawShadowPart, WIND);
     drawLamps(lamps, treeParts, drawShadowPart);
-    drawDuck(duck, drawShadowPart);
+    for (const d of ducks) drawDuck(d.duck, drawShadowPart);
     drawBenches(benches, benchParts, drawShadowPart);
 
 
@@ -2796,28 +2800,43 @@ const duckParts = {
     foot: { mesh: duckMeshes.cone,     texture: duckTextures.head, mapping: TREE_COLOR,   color: [0.92, 0.48, 0.10] },
     eye:  { mesh: duckMeshes.sphere,   isEye: true },
 };
-const duck = createDuck(duckParts, [20, 0.8, 0]);
-const duckNodes = {};
-for(const name of ["body", "neck", "head", "tail","legL", "legR", "shinL", "shinR", "footL", "footR"])
-{
-    duckNodes[name] = findNode(duck.body, name);
-    duckNodes[name].angles = duckNodes[name].angles || [0, 0, 0];
-}
-const DUCK_MOVEMENT ={
-    mode: "swim",
-    target: [8,0],
-    timer: 25,
-    stridePhase: 0,
-    dip: 0,
-    dipTarget: 0,
-    dipTimer: 5,
-    // Duck feeding
+const DUCK_SCALE = 0.5;
+const ducks = [];
+function addDuck(x, z, heading, mode) {
+  const duck = createDuck(duckParts, [x, 0.8, z]);
+  duck.heading = heading;
+  duck.scale = DUCK_SCALE * duckRand(0.9, 1.1);
+
+  const nodes = {};
+  for (const name of ["body", "neck", "head", "tail", "legL", "legR", "shinL", "shinR", "footL", "footR"]) {
+    nodes[name] = findNode(duck.body, name);
+    nodes[name].angles = nodes[name].angles || [0, 0, 0];
+  }
+
+  const ai = {
+    mode,
+    target: [x, z],
+    timer: duckRand(10, 30),
+    stridePhase: duckRand(0, 6.28),
+    dip: 0, dipTarget: 0, dipTimer: duckRand(1, 5),
+    speedFactor: duckRand(0.85, 1.15),
+    stuck: 0,
+    holding: false,
+    holdAfter: false,
+    walkBlend: 1, 
     eatTimer: 0,
     foodTarget: null
+  };
+  ducks.push({ duck, ai, nodes });
 }
 const DUCK_WATER_Y = -0.1;
 const DUCK_GROUND_Y = 0.05;
 const duckRand = (a, b) => a + Math.random()*(b-a);
+addDuck( 8, 0,  90, "swim");
+addDuck(-7, 6, 200, "swim");
+addDuck( 0, -20, 0, "walk"); 
+addDuck(-5, 6, 50, "swim");
+addDuck( 2, -20, 100, "walk"); 
 function duckHeight(r, S) {
   const floating = DUCK_WATER_Y + 0.12 * S;
   const standing = DUCK_GROUND_Y + 0.75 * S;
@@ -2832,114 +2851,197 @@ function duckPoint(angle, rMin, rMax) {
   }
   return [rMax * Math.cos(angle), rMax * Math.sin(angle)];
 }
-function updateDuck(dt, t)
+let duckFoodOwner = null;
+let activeDuckFoodTarget = null;
+
+function updateDuck(d, dt, t)
 {
-    const move = DUCK_MOVEMENT, p = duck.position, S = duck.scale;
-    const r = Math.hypot(p[0], p[2]);
-    const angle = Math.atan2(p[2], p[0]);
-    const swimming = r < 14.5;
+    const duck = d.duck;
+    const ai = d.ai;
+    const duckNodes = d.nodes;
 
-    // Give feeding priority over random movement
-    if (duckTarget !== null && move.foodTarget !== duckTarget) {
+    const p = duck.position;
+    const S = duck.scale;
 
-        move.foodTarget = duckTarget;
+    let r = Math.hypot(p[0], p[2]);
+    let angle = Math.atan2(p[2], p[0]);
+    let swimming = r < 14.5;
 
-        move.mode = "toFood";
+    // ----------------------------------
+    // FOOD TARGET ASSIGNMENT
+    // ----------------------------------
 
-        move.target = [
-            duckTarget.x,
-            duckTarget.z
-        ];
-
-        move.dipTarget = 0;
-        move.eatTimer = 0;
+    // Detect when a new food target is created
+    if (duckTarget !== activeDuckFoodTarget) {
+        activeDuckFoodTarget = duckTarget;
+        duckFoodOwner = null;
     }
 
-    move.timer -= dt;
-    let dx = move.target[0] - p[0];
-    let dz = move.target[1] - p[2];
+    // Release owner when there is no food target
+    if (duckTarget === null) {
+        duckFoodOwner = null;
+        activeDuckFoodTarget = null;
+    }
+
+    // Only one duck can claim the food
+    if (duckTarget !== null &&
+        (duckFoodOwner === null || duckFoodOwner === d)) {
+
+        if (duckFoodOwner === null) {
+            duckFoodOwner = d;
+        }
+
+        if (ai.foodTarget !== duckTarget) {
+
+            ai.foodTarget = duckTarget;
+            ai.mode = "toFood";
+
+            ai.target = [
+                duckTarget.x,
+                duckTarget.z
+            ];
+
+            ai.custom = false;
+            ai.holding = false;
+            ai.holdAfter = false;
+
+            ai.dipTarget = 0;
+            ai.eatTimer = 0;
+            ai.stuck = 0;
+        }
+    }
+
+    // ----------------------------------
+    // MOVEMENT AND ARRIVAL
+    // ----------------------------------
+
+    ai.timer -= dt;
+    ai.stuck += dt;
+
+    // Always calculate direction using the latest target
+    let dx = ai.target[0] - p[0];
+    let dz = ai.target[1] - p[2];
+
+    let distance = Math.hypot(dx, dz);
+
+    // Custom movement ending in a hold
+    if (ai.custom && ai.holdAfter &&
+        distance < 0.8 * S) {
+
+        ai.custom = false;
+        ai.holdAfter = false;
+        ai.holding = true;
+
+        ai.target = [p[0], p[2]];
+    }
+
     const arrivalDistance =
-    move.mode === "toFood" ? 1.5 * S : 0.8 * S;
+        ai.mode === "toFood" ? 1.5 * S : 0.8 * S;
 
-    if (Math.hypot(dx, dz) < arrivalDistance)
-    {
-        if (move.mode === "toFood")
-        {
-            move.mode = "eating";
-            move.dipTarget = 1;
-            move.dipTimer = 0.8;
-            move.eatTimer = 0;
+    const reachedTarget = distance < arrivalDistance;
+
+    // Do not use the stuck timeout to trigger eating!
+    const stuckTimeout =
+        ai.mode !== "toFood" &&
+        ai.mode !== "eating" &&
+        ai.stuck > (ai.custom ? 120 : 12);
+
+    if (!ai.holding && (reachedTarget || stuckTimeout)) {
+
+        ai.stuck = 0;
+
+        // Handle custom movement timeout
+        if (ai.custom) {
+
+            ai.custom = false;
+
+            ai.mode = r < 14.5 ? "swim" : "walk";
+
+            ai.timer = ai.mode === "swim"
+                ? duckRand(20, 35)
+                : duckRand(12, 20);
         }
-        else if (move.mode === "eating"){
-            
+
+        // Reached food
+        if (ai.mode === "toFood") {
+
+            ai.mode = "eating";
+
+            ai.dipTarget = 1;
+            ai.dipTimer = 0.8;
+            ai.eatTimer = 0;
         }
-        else if (move.mode === "swim") 
-        {
-            if (move.timer > 0) 
-            {
-                move.target = duckPoint(angle + duckRand(-1, 1), 6, 11.5);
-            } 
-            else 
-            {
-                move.mode = "toShore";
-                move.target = duckPoint(angle + duckRand(-0.5, 0.5), 18.5, 18.5);
+
+        else if (ai.mode === "eating") {
+            // Stay at food until finished
+        }
+
+        // Swimming
+        else if (ai.mode === "swim") {
+
+            if (ai.timer > 0) {
+
+                ai.target = duckPoint(
+                    angle + duckRand(-1, 1),
+                    6,
+                    11.5
+                );
+
+            } else {
+
+                ai.mode = "toShore";
+
+                ai.target = duckPoint(
+                    angle + duckRand(-0.5, 0.5),
+                    18.5,
+                    18.5
+                );
             }
-        } 
-        else if (move.mode === "toShore") 
-        {
-            move.mode = "walk";
-            move.timer = duckRand(12, 20);
-            move.target = duckPoint(angle + duckRand(-0.7, 0.7), 17.5, 22.5);
-        } 
-        else if (move.mode === "walk") 
-        {
-            if (move.timer > 0) 
-            {
-                move.target = duckPoint(angle + duckRand(-0.7, 0.7), 17.5, 22.5);
-            } 
-            else 
-            {
-                move.mode = "toPond";
-                move.target = duckPoint(angle, 10, 10);
+        }
+
+        // Going to shore
+        else if (ai.mode === "toShore") {
+
+            ai.mode = "walk";
+            ai.timer = duckRand(12, 20);
+
+            ai.target = duckPoint(
+                angle + duckRand(-0.7, 0.7),
+                17.5,
+                22.5
+            );
+        }
+
+        // Walking
+        else if (ai.mode === "walk") {
+
+            if (ai.timer > 0) {
+
+                ai.target = duckPoint(
+                    angle + duckRand(-0.7, 0.7),
+                    17.5,
+                    22.5
+                );
+
+            } else {
+
+                ai.mode = "toPond";
+
+                ai.target = duckPoint(
+                    angle,
+                    10,
+                    10
+                );
             }
-        } 
-        else 
-        {
-            move.mode = "swim";
-            move.timer = duckRand(20, 35);
-            move.target = duckPoint(angle + duckRand(-1, 1), 6, 11.5);
-        }
-    }
-
-        // Eating behavior
-    if (move.mode === "eating") {
-
-        move.eatTimer += dt;
-
-        // Eat several pieces every 0.8 seconds
-        if (move.eatTimer >= 0.8) {
-
-            move.eatTimer = 0;
-
-            duckFoodPieces.splice(0, 4);
-
-            // Trigger another head dip
-            move.dipTarget = 1;
-            move.dipTimer = 0.4;
         }
 
-        // Finished eating
-        if (duckFoodPieces.length === 0) {
+        // Returning to pond
+        else {
 
-            duckTarget = null;
-            move.foodTarget = null;
+            ai.mode = "swim";
+            ai.timer = duckRand(20, 35);
 
-            move.dipTarget = 0;
-
-            move.mode = "swim";
-            move.timer = duckRand(20, 35);
-
-            move.target = duckPoint(
+            ai.target = duckPoint(
                 angle + duckRand(-1, 1),
                 6,
                 11.5
@@ -2947,61 +3049,285 @@ function updateDuck(dt, t)
         }
     }
 
-    // Recalculate direction if the destination changed
-    dx = move.target[0] - p[0];
-    dz = move.target[1] - p[2];
+    // ----------------------------------
+    // EATING BEHAVIOR
+    // ----------------------------------
+
+    if (ai.mode === "eating") {
+
+        ai.eatTimer += dt;
+
+        if (ai.eatTimer >= 0.8) {
+
+            ai.eatTimer = 0;
+
+            // Eat up to four pieces
+            duckFoodPieces.splice(0, 4);
+
+            // Trigger another head dip
+            ai.dipTarget = 1;
+            ai.dipTimer = 0.4;
+        }
+
+        // Finished eating
+        if (duckFoodPieces.length === 0) {
+
+            duckTarget = null;
+
+            ai.foodTarget = null;
+            ai.dipTarget = 0;
+
+            ai.mode = "swim";
+            ai.timer = duckRand(20, 35);
+
+            ai.target = duckPoint(
+                angle + duckRand(-1, 1),
+                6,
+                11.5
+            );
+
+            // Release food ownership
+            duckFoodOwner = null;
+            activeDuckFoodTarget = null;
+        }
+    }
+
+    // ----------------------------------
+    // RECALCULATE TARGET DIRECTION
+    // ----------------------------------
+
+    dx = ai.target[0] - p[0];
+    dz = ai.target[1] - p[2];
+
+    distance = Math.hypot(dx, dz) || 1;
+
+    // ----------------------------------
+    // DUCK SEPARATION / COLLISION AVOIDANCE
+    // ----------------------------------
+
+    let rx = 0;
+    let rz = 0;
+    let closest = 0;
+
+    if (ai.mode !== "eating" && !ai.holding) {
+
+        for (const o of ducks) {
+
+            if (o.duck === duck) continue;
+
+            const ax = p[0] - o.duck.position[0];
+            const az = p[2] - o.duck.position[2];
+
+            const dist = Math.hypot(ax, az) || 0.001;
+            const comfort = 3.5 * S;
+
+            if (dist < comfort) {
+
+                const w = (comfort - dist) / comfort;
+
+                rx += (ax / dist - 0.6 * az / dist) * w;
+                rz += (az / dist + 0.6 * ax / dist) * w;
+
+                closest = Math.max(closest, w);
+            }
+        }
+    }
+
+    // ----------------------------------
+    // HEADING
+    // ----------------------------------
+
+    const vx = dx / distance + 2.5 * rx;
+    const vz = dz / distance + 2.5 * rz;
+
     duck.heading = (duck.heading % 360 + 360) % 360;
-    const wanted = Math.atan2(dx, dz) / DUCK_RAD;
+
+    const wanted = Math.atan2(vx, vz) / DUCK_RAD;
+
     const turn = ((wanted - duck.heading + 540) % 360) - 180;
+
     const maxTurn = (swimming ? 60 : 100) * dt;
-    if (move.mode !== "eating") {
+
+    // Update heading only once
+    if (!ai.holding && ai.mode !== "eating") {
+
         duck.heading += Math.max(
             -maxTurn,
             Math.min(maxTurn, turn)
         );
     }
-    let speed = (swimming ? 1.8 : 1.4) * S;
+
+    // ----------------------------------
+    // SPEED AND POSITION
+    // ----------------------------------
+
+    let speed = (swimming ? 1.8 : 1.4) * S * ai.speedFactor;
+
     speed *= Math.max(0.15, 1 - Math.abs(turn) / 100);
-    speed *= 1 - 0.7 * move.dip;
-    // Stop moving while eating
-    if (move.mode === "eating") {
+    speed *= 1 - 0.7 * ai.dip;
+    speed *= 1 - 0.6 * closest;
+
+    if (ai.holding || ai.mode === "eating") {
         speed = 0;
     }
+
     const h = duck.heading * DUCK_RAD;
+
     p[0] += Math.sin(h) * speed * dt;
     p[2] += Math.cos(h) * speed * dt;
 
-    const land = duckSmooth(14.5, 16.0, r);
-    move.stridePhase += (speed / S) * 6.0 * dt;
-    const ph = move.stridePhase;
-    p[1] = duckHeight(r, S)
-       + land * 0.04 * S * Math.abs(Math.sin(ph))
-       + (1 - land) * 0.02 * S * Math.sin(t * 2.2);
+    // Keep ducks inside the pond boundary
+    const r2 = Math.hypot(p[0], p[2]);
 
-    for (const [side, offset] of [["L", 0], ["R", Math.PI]]) 
-    {
+    if (r2 < 5 && r2 > 0.001) {
+        p[0] *= 5 / r2;
+        p[2] *= 5 / r2;
+    }
+
+    // Recalculate position-dependent values
+    r = Math.hypot(p[0], p[2]);
+
+    const land = duckSmooth(14.5, 16.0, r);
+
+    swimming = r < 14.5;
+
+    // ----------------------------------
+    // WALKING ANIMATION
+    // ----------------------------------
+
+    ai.walkBlend += (
+        (ai.holding ? 0 : 1) - ai.walkBlend
+    ) * Math.min(1, dt * 4);
+
+    const walking = land * ai.walkBlend;
+
+    ai.stridePhase += (speed / S) * 6.0 * dt;
+
+    const ph = ai.stridePhase;
+
+    p[1] = duckHeight(r, S)
+        + walking * 0.04 * S * Math.abs(Math.sin(ph))
+        + (1 - land) * 0.02 * S * Math.sin(t * 2.2);
+
+    for (const [side, offset] of [
+        ["L", 0],
+        ["R", Math.PI]
+    ]) {
+
         const a = ph + offset;
-        const hip  = 32 * Math.sin(a) * land;
-        const knee = 45 * Math.max(0, -Math.cos(a)) * land;
+
+        const hip = 32 * Math.sin(a) * walking;
+
+        const knee = 45 * Math.max(0, -Math.cos(a)) * walking;
+
         duckNodes["leg" + side].angles[0] = hip;
         duckNodes["shin" + side].angles[0] = knee;
         duckNodes["foot" + side].angles[0] = -(hip + knee);
     }
-    duckNodes.body.angles[2] = 5 * Math.sin(ph) * land + 1.5 * Math.sin(t * 1.8) * (1 - land);
-    duckNodes.tail.angles[1] = 10 * Math.sin(ph) * land + 4 * Math.sin(t * 1.5);
 
-    if (move.dipTarget === 1) 
-    {
-        move.dipTimer -= dt;
-        if (move.dipTimer <= 0) move.dipTarget = 0;
+    duckNodes.body.angles[2] =
+        5 * Math.sin(ph) * walking
+        + 1.5 * Math.sin(t * 1.8) * (1 - land);
+
+    duckNodes.tail.angles[1] =
+        10 * Math.sin(ph) * walking
+        + 4 * Math.sin(t * 1.5);
+
+    // ----------------------------------
+    // NECK AND HEAD DIPPING
+    // ----------------------------------
+
+    if (ai.dipTarget === 1) {
+
+        ai.dipTimer -= dt;
+
+        if (ai.dipTimer <= 0) {
+            ai.dipTarget = 0;
+        }
     }
-    move.dip += (move.dipTarget - move.dip) * Math.min(1, dt * 3);
+
+    ai.dip += (
+        (ai.dipTarget - ai.dip) * Math.min(1, dt * 3)
+    );
 
     const dipNeck = 125 + 25 * land;
     const billDown = 65 + 5 * land;
-    const neck = 25 + (dipNeck - 25) * move.dip + 3 * Math.sin(t * 1.7) * (1 - move.dip);
+
+    const neck =
+        25
+        + (dipNeck - 25) * ai.dip
+        + 3 * Math.sin(t * 1.7) * (1 - ai.dip);
+
     duckNodes.neck.angles[0] = neck;
-    duckNodes.head.angles[0] = -neck + billDown * move.dip;
+
+    duckNodes.head.angles[0] =
+        -neck + billDown * ai.dip;
+}
+
+function separateDucks() {
+    for (let i = 0; i < ducks.length; i++) 
+    {
+        for (let j = i + 1; j < ducks.length; j++) 
+        {
+        const a = ducks[i].duck, b = ducks[j].duck;
+            const minDist = 2.2 * (a.scale + b.scale) / 2;
+            const dx = b.position[0] - a.position[0], dz = b.position[2] - a.position[2];
+            const dist = Math.hypot(dx, dz) || 0.001;
+            if (dist < minDist) 
+            {
+                const push = (minDist - dist) / 2;
+                a.position[0] -= dx / dist * push;  a.position[2] -= dz / dist * push;
+                b.position[0] += dx / dist * push;  b.position[2] += dz / dist * push;
+            }
+        }
+    }
+}
+
+function updateDucks(dt, t) {
+    for (const d of ducks) updateDuck(d, dt, t);
+    separateDucks();
+}
+
+function feedDucks(target)
+{
+    const i = Math.floor(Math.random() * ducks.length);
+    ducks[i].ai.mode = "toFood";
+    ducks[i].ai.dipTarget  = 1;
+    ducks[i].dipTimer = 2;
+    ducks[i].ai.target = [target.x, target.z];
+    ducks[i].ai.custom = true;
+    ducks[i].ai.stuck = 0;
+}
+function duckShelter(d, target)
+{
+    d.ai.target = target;
+    d.ai.dipTarget  = 0;
+    d.ai.custom = true;
+    d.ai.holdAfter = true;
+    d.ai.holding = false;
+    d.ai.stuck = 0;
+}
+function duckRelease() {
+    console.log("releasing ducks from shelter");
+    for(const d of ducks)
+    {
+        const p = d.duck.position;
+        d.ai.holding = false;
+        d.ai.holdAfter = false;
+        d.ai.custom = false;
+        d.ai.mode = Math.hypot(p[0], p[2]) < 14.5 ? "swim" : "walk";
+        d.ai.timer = d.ai.mode === "swim" ? duckRand(20, 35) : duckRand(12, 20);
+        d.ai.target = [p[0], p[2]];
+        d.ai.stuck = 0;
+    }
+}
+function sendDucksToShelter()
+{
+    duckShelter(ducks[0], [benches[0].x, benches[0].z]);
+    duckShelter(ducks[1], [benches[1].x, benches[1].z]);
+    duckShelter(ducks[2], [benches[2].x, benches[2].z]);
+    duckShelter(ducks[3], [benches[3].x, benches[3].z]);
+    duckShelter(ducks[4], [benches[4].x, benches[4].z]);
 }
 
 // Render loop
@@ -3010,7 +3336,7 @@ function render(time) {
   const t = time / 1000;
   const dt = Math.min(t - lastTime, 0.1);   // seconds since the last frame (capped if the tab was hidden)
   lastTime = t;
-  updateDuck(dt, t);
+  updateDucks(dt, t);
   // time of day: moves forward by itself, unless paused or the slider is being dragged
   if (timePlaying && !draggingTime) cycleTime = (cycleTime + dt) % CYCLE;
   updateSunAndMoon(cycleTime);
@@ -3179,7 +3505,7 @@ function render(time) {
   if (walking) drawShoes(walker, shoeParts, drawPart);   // your own shoes (walking mode)
   drawLamps(lamps, treeParts, drawPart);
   drawBenches(benches, benchParts, drawPart);
-  drawDuck(duck, drawDuckPart);
+  for (const d of ducks) drawDuck(d.duck, drawDuckPart);
   drawDuckEyes();
   drawDuckFood();
   drawStars(t);
