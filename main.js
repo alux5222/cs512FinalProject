@@ -51,6 +51,14 @@ in vec3 vNormal;
 in vec3 vTangent;
 in vec2 vTexCoord;
 
+#define MAX_RIPPLES 17
+
+uniform vec4 uRippleEvents[MAX_RIPPLES];
+// x = impact X
+// y = impact Z
+// z = impact time
+// w = impact strength
+
 uniform highp sampler2DShadow uShadowMap;
 uniform float uShadowStrength;
 uniform vec3 uLightDir;
@@ -190,6 +198,59 @@ vec3 lampLightAt(vec3 N, vec3 Kd) {
   return light;
 }
 
+float impactRipples(vec2 p, float t) {
+
+    float rippleHeight = 0.0;
+    float speed = 0.4;
+
+    for (int i = 0; i < MAX_RIPPLES; i++) {
+
+        vec4 event = uRippleEvents[i];
+
+        float age = (t - event.z) * speed;
+
+        // Allow ripples to live for 10 seconds
+        if (age < 0.0 || age > 10.0) continue;
+
+        float d = length(p - event.xy);
+
+        // Slowly expanding circular wave
+        float radius = 0.12 + age * 0.85;
+
+        float ringDistance = d - radius;
+
+        // Natural wave oscillation
+        float wave = sin(ringDistance * 22.0);
+
+        // Wider, softer ripple edges
+        float ring = exp(-abs(ringDistance) * 4.0);
+
+        // Very gradual energy loss
+        float fade = exp(-age * 0.12);
+
+        // Slowly disappear near the end
+        float endFade = 1.0 - smoothstep(7.0, 10.0, age);
+
+        // Gentle appearance after impact
+        float startFade = smoothstep(0.0, 0.15, age);
+
+        // Slightly reduce amplitude as the ripple expands
+        float distanceFade = 1.0 / (1.0 + age * 0.25);
+
+        rippleHeight +=
+            wave *
+            ring *
+            fade *
+            endFade *
+            startFade *
+            distanceFade *
+            0.016 *
+            event.w;
+    }
+
+    return rippleHeight;
+}
+
 float waterHeight(vec2 p, float t) {
 
     float h = 0.0;
@@ -246,7 +307,7 @@ float waterHeight(vec2 p, float t) {
         impactWave3 * 0.2;
 
     // Keep ripples concentrated around the impact zone
-    float impactFade = exp(-impactDistance * 7.0);
+    float impactFade = exp(-impactDistance * 3.5);
 
     // Reduce wave strength toward the center and outer edges
     float impactStrength = smoothstep(0.0, 0.25, centerDistance);
@@ -258,6 +319,8 @@ float waterHeight(vec2 p, float t) {
          impactStrength *
          uFountain;
 
+    // Ripples created by individual fountain droplets
+    h += impactRipples(p, t);
     return h;
 }
 // Calculate animated water normals
@@ -384,11 +447,20 @@ void main() {
     float start = 0.6 * (1.0 - vTexCoord.x);
     baseColor = mix(green, gold, smoothstep(start, start + 0.4, uAutumn));
     n = vec3(0.0, 0.0, 1.0);
-  } else if (uMapping == 6) {
-    // Aspen bark: plain texture 
-    baseColor = texture(uTexture, vTexCoord).rgb;
-    n = vec3(0.0, 0.0, 1.0);
-  } else if (uMapping == 12) {
+  } else if (uMapping == 8) {
+
+    // Sample the rock texture
+    vec3 stone = texture(uTexture, vTexCoord).rgb;
+
+    // Slightly warm natural stone color
+    vec3 stoneTint = vec3(0.90, 0.87, 0.82);
+
+    baseColor = stone * stoneTint;
+
+    // Use the actual rock surface normals
+    n = normalize(vNormal);
+
+ } else if (uMapping == 12) {
     // Shoes: solid color
     baseColor = uColor;
     n = vec3(0.0, 0.0, 1.0);
@@ -1280,7 +1352,6 @@ function updateAnimatedTexture(animatedTexture) {
 }
 const SHADOW_MAP_SIZE = 4096;   // more texels = sharper, less blocky shadows
 const shadowMap = createShadowMap(SHADOW_MAP_SIZE);
-console.log("Shadow map:", shadowMap);
 const PondRadius = 15;
 const foothillsMesh = createMesh(createMountainFoothills(300, 270, 200));
 const groundMesh = createMesh(createGround(70, PondRadius, 128, 40));
@@ -1414,6 +1485,7 @@ const pavementTexture = loadTexture("images/pavement.webp");
 const grassTexture = loadTexture("images/grass.avif");
 const waterTexture = loadAnimatedTexture("images/water.mp4");
 const mountainTexture = loadTexture("images/mountain(1).jpg");
+const rockTexture = loadTexture("images/rock.jpg");
 const sunTexture = loadAnimatedTexture("images/sun.mp4");
 const moonTexture = loadTexture("images/moon.jpg");
 const fountainDiskTexture = loadTexture("images/pondBottom.jpg");
@@ -1483,7 +1555,7 @@ const objects = [
   // a ring of hills all around the edge of the ground, so you never see where the ground ends
   { mesh: hillRingMesh, texture: mountainTexture, mapping: BUMP_MAPPING, offset: [0, 0, 0] },
   { mesh: fountainCylinderMesh,texture: groundTexture,mapping: 2,offset: [0, 0, 0]},
-  { mesh: pondRocksMesh,texture: groundTexture,mapping: 2,offset: [0, 0, 0]},
+  { mesh: pondRocksMesh,texture: rockTexture,mapping: 8,offset: [0, 0, 0]},
   { mesh: sunMesh, texture: sunTexture.texture, animatedTexture: sunTexture, mapping: EMISSIVE_MAPPING, offset: sunPosition },
   { mesh: moonMesh, texture: moonTexture, mapping: EMISSIVE_MAPPING, offset: moonPosition }
 ];
@@ -2560,6 +2632,100 @@ function drawSmoke() {
   gl.disable(gl.BLEND);
   gl.useProgram(program);
 }
+const MAX_RIPPLES = 16;
+
+let rippleEvents = new Float32Array(MAX_RIPPLES * 4);
+let nextRipple = 0;
+let previousFountainTime = null;
+
+const rippleUniform = gl.getUniformLocation(
+    program,
+    "uRippleEvents[0]"
+);
+function updateFountainRipples(t) {
+
+    if (previousFountainTime === null) {
+        previousFountainTime = t;
+        return;
+    }
+
+    const previousTime = previousFountainTime;
+    previousFountainTime = t;
+
+    if (fountainAmount <= 0.0) return;
+
+    const count = fountainParticles.count;
+
+    for (let id = 0; id < count; id++) {
+
+        const angle = id * 2.399963;
+
+        const lifetime = 1.7 +
+            0.25 * fract(id * 0.83);
+
+        const impactTime = 9.0 * fountainAmount / 4.9;
+
+        // Some particles reset before reaching the water
+        if (impactTime >= lifetime) continue;
+
+        const previousPhase =
+            previousTime * 0.9 + id * 0.13;
+
+        const currentPhase =
+            t * 0.9 + id * 0.13;
+
+        const firstCycle = Math.floor(previousPhase / lifetime);
+        const lastCycle = Math.floor(currentPhase / lifetime);
+
+        for (let cycle = firstCycle; cycle <= lastCycle; cycle++) {
+
+            const impactPhase =
+                cycle * lifetime + impactTime;
+
+            if (impactPhase <= previousPhase ||
+                impactPhase > currentPhase) continue;
+
+            // Match the fountain vertex shader
+            const sprayType =
+                fract(id * 0.37) >= 0.65 ? 1.0 : 0.0;
+
+            const horizontalSpeed =
+                3.5 * sprayType *
+                (0.8 + 0.4 * fract(id * 0.61)) *
+                fountainAmount;
+
+            const x =
+                Math.cos(angle) * horizontalSpeed * impactTime +
+                0.08 * Math.sin(impactTime * 5.0 + id * 2.0);
+
+            const z =
+                Math.sin(angle) * horizontalSpeed * impactTime +
+                0.08 * Math.cos(impactTime * 4.0 + id * 1.5);
+
+            // Convert to water shader coordinates
+            const rippleX = x / 6.0;
+            const rippleZ = -z / 6.0;
+
+            // Actual impact timestamp
+            const impactTimestamp =
+                t - (currentPhase - impactPhase) / 0.9;
+
+            // Save ripple event
+            const index = nextRipple * 4;
+
+            rippleEvents[index] = rippleX;
+            rippleEvents[index + 1] = rippleZ;
+            rippleEvents[index + 2] = impactTimestamp;
+            rippleEvents[index + 3] = 1.0;
+
+            nextRipple = (nextRipple + 1) % MAX_RIPPLES;
+        }
+    }
+}
+
+function fract(x) {
+    return x - Math.floor(x);
+}
 function drawFountain(t) {
     if (fountainAmount <= 0.0) return;   // fountain is off (frozen pond)
     gl.useProgram(fountainProgram);
@@ -3449,6 +3615,7 @@ function render(time) {
   const dt = Math.min(t - lastTime, 0.1);   // seconds since the last frame (capped if the tab was hidden)
   lastTime = t;
   updateDucks(dt, t);
+  updateFountainRipples(t);
   // time of day: moves forward by itself, unless paused or the slider is being dragged
   if (timePlaying && !draggingTime) cycleTime = (cycleTime + dt) % CYCLE;
   updateSunAndMoon(cycleTime);
@@ -3499,7 +3666,9 @@ function render(time) {
     // Update procedural water
     gl.uniform1f(uTime, t);
     gl.uniform3f(uWaterColor,0.16, 0.32, 0.25);
-  gl.activeTexture(gl.TEXTURE0);
+    gl.useProgram(program);
+    gl.uniform4fv(rippleUniform, rippleEvents);
+    gl.activeTexture(gl.TEXTURE0);
 //   for (const { mesh, texture, animatedTexture, mapping, offset } of objects) {
     // Only show the sun during daytime
 
@@ -3611,7 +3780,7 @@ function render(time) {
   }
   gl.uniform1f(uSpecular, 1.0);
   // trees and street lights (trees.js)
-  drawPondRocks();
+//   drawPondRocks();
   drawForest(forest, treeParts, drawPart, WIND);
   drawDandelions(dandelions, flowerParts, drawPart, bloomAmount, WIND);   // spring flowers (daisies)
   if (walking) drawShoes(walker, shoeParts, drawPart);   // your own shoes (walking mode)
