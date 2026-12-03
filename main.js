@@ -253,36 +253,26 @@ function updateAnimatedTexture(animatedTexture) {
 }
 const SHADOW_MAP_SIZE = 4096;   // more texels = sharper, less blocky shadows
 const shadowMap = createShadowMap(SHADOW_MAP_SIZE);
-console.log("Shadow map:", shadowMap);
 const PondRadius = 15;
-const groundMesh = createMesh(createGround(150, PondRadius, 128, 40));
-const circularPavementMesh = createMesh(createCircularPavement(PondRadius + 1, PondRadius + 1 + 8, 128, 0.2));
-const grasslandMesh = createMesh(createGround(150, PondRadius + 9, 150, 60));
-const house1 = createBuilding({
-    width: 20, depth: 30, wallHeight: 8, wallT: 0.5, floorT: 0.3,
-    roofT: 0.4, overhang: 1, windowsFront: 1, windowsBack: 1, windowsLeft: 1, windowsRight: 1, windowW: 10, windowH: 5, sillH: 1, uvScale: 0.2,
-    chimneys: [{ x: 5, z: -10, w: 2, d: 2, h: 3 },]
-});
-const house2 = createBuilding({
-    width: 30, depth: 40, wallHeight: 8, wallT: 0.5, floorT: 0.3,
-    roofT: 0.4, overhang: 0, windowsFront: 1, windowsBack: 1, windowsLeft: 2, windowsRight: 2, windowW: 10, windowH: 4, sillH: 1, uvScale: 0.2,
-    chimneys: []
-});
-const house3 = createBuilding({
-    width: 40, depth: 40, wallHeight: 12, wallT: 0.5, floorT: 0.3,
-    roofT: 0.4, overhang: 0, windowsFront: 2, windowsBack: 2, windowsLeft: 2, windowsRight: 2, windowW: 8, windowH: 10, sillH: 1.2, uvScale: 0.2,
-    chimneys: []
-});
-const house4 = createBuilding({
-    width: 25, depth: 50, wallHeight: 8, wallT: 0.5, floorT: 0.3,
-    roofT: 0.4, overhang: 0, windowsFront: 1, windowsBack: 1, windowsLeft: 3, windowsRight: 3, windowW: 5.5, windowH: 5.5, sillH: 1.2, uvScale: 0.2,
-    chimneys: []
-});
-const house5 = createBuilding({
-    width: 50, depth: 25, wallHeight: 12, wallT: 0.5, floorT: 0.3,
-    roofT: 0.4, overhang: 1, windowsFront: 1, windowsBack: 1, windowsLeft: 1, windowsRight: 1, windowW: 20, windowH: 10, sillH: 1.2, uvScale: 0.2,
-    chimneys: []
-});
+const foothillsMesh = createMesh(createMountainFoothills(300, 270, 200));
+const groundMesh = createMesh(createGround(70, PondRadius, 128, 40));
+const circularPavementMesh = createMesh(createCircularPavement(PondRadius+1, PondRadius+1+8, 128, 0.2));
+const grasslandMesh = createMesh(createGround(150, PondRadius+9, 150, 60));
+const house1 = createBuilding({width:20, depth:30, wallHeight:8, wallT:0.5, floorT:0.3,
+    roofT:0.4, overhang:1, windowsFront:1, windowsBack:1, windowsLeft:1, windowsRight:1, windowW:10, windowH:5, sillH:1, uvScale:0.2,
+    chimneys:[{x:5, z:-10, w:2, d:2, h:3},]});
+const house2 = createBuilding({width:30, depth:40, wallHeight:8, wallT:0.5, floorT:0.3,
+    roofT:0.4, overhang:0, windowsFront:1, windowsBack:1, windowsLeft:2, windowsRight:2, windowW:10, windowH:4, sillH:1, uvScale:0.2,
+    chimneys:[]});
+const house3 = createBuilding({width:40, depth:40, wallHeight:12, wallT:0.5, floorT:0.3,
+    roofT:0.4, overhang:0, windowsFront:2, windowsBack:2, windowsLeft:2, windowsRight:2, windowW:8, windowH:10, sillH:1.2, uvScale:0.2,
+    chimneys:[]});
+const house4 = createBuilding({width:25, depth:50, wallHeight:8, wallT:0.5, floorT:0.3,
+    roofT:0.4, overhang:0, windowsFront:1, windowsBack:1, windowsLeft:3, windowsRight:3, windowW:5.5, windowH:5.5, sillH:1.2, uvScale:0.2,
+    chimneys:[]});
+const house5 = createBuilding({width:50, depth:25, wallHeight:12, wallT:0.5, floorT:0.3,
+    roofT:0.4, overhang:1, windowsFront:1, windowsBack:1, windowsLeft:1, windowsRight:1, windowW:20, windowH:10, sillH:1.2, uvScale:0.2,
+    chimneys:[]});
 
 const houseMeshes = new Set();
 
@@ -396,6 +386,7 @@ const pavementTexture = loadTexture("images/pavement.webp");
 const grassTexture = loadTexture("images/grass.avif");
 const waterTexture = loadAnimatedTexture("images/water.mp4");
 const mountainTexture = loadTexture("images/mountain(1).jpg");
+const rockTexture = loadTexture("images/rock.jpg");
 const sunTexture = loadAnimatedTexture("images/sun.mp4");
 const moonTexture = loadTexture("images/moon.jpg");
 const fountainDiskTexture = loadTexture("images/pondBottom.jpg");
@@ -455,18 +446,19 @@ const benchParts = {
 };
 
 const objects = [
-    { mesh: groundMesh, texture: groundTexture, mapping: BUMP_MAPPING, offset: [0, 0, 0] },
-    { mesh: circularPavementMesh, texture: pavementTexture, mapping: BUMP_MAPPING, offset: [0, 0.05, 0] },
-    { mesh: grasslandMesh, texture: grassTexture, mapping: BUMP_MAPPING, offset: [0, 0.05, 0] },
-    { mesh: fountainDiskMesh, texture: fountainDiskTexture, mapping: BUMP_MAPPING, offset: [0, -0.2, 0] },
-    { mesh: pondMesh, texture: groundTexture, mapping: WATER_MAPPING, offset: [0, -0.1, 0] },
-    { mesh: mountainMesh, texture: mountainTexture, mapping: BUMP_MAPPING, offset: [0, terrainHeight(0, -60) - 2, -88] },   // mountains: z = -88 .. -58, behind the trees
-    // a ring of hills all around the edge of the ground, so you never see where the ground ends
-    { mesh: hillRingMesh, texture: mountainTexture, mapping: BUMP_MAPPING, offset: [0, 0, 0] },
-    { mesh: fountainCylinderMesh, texture: groundTexture, mapping: 2, offset: [0, 0, 0] },
-    { mesh: pondRocksMesh, texture: groundTexture, mapping: 2, offset: [0, 0, 0] },
-    { mesh: sunMesh, texture: sunTexture.texture, animatedTexture: sunTexture, mapping: EMISSIVE_MAPPING, offset: sunPosition },
-    { mesh: moonMesh, texture: moonTexture, mapping: EMISSIVE_MAPPING, offset: moonPosition }
+  { mesh: groundMesh, texture: groundTexture, mapping: BUMP_MAPPING, offset: [0, 0, 0] },
+  { mesh: circularPavementMesh, texture: pavementTexture, mapping: BUMP_MAPPING, offset: [0, 0.05, 0] },
+  { mesh: grasslandMesh, texture: grassTexture, mapping: BUMP_MAPPING, offset: [0, 0.05, 0] },
+  { mesh: fountainDiskMesh,texture: fountainDiskTexture,mapping: BUMP_MAPPING,offset: [0, -0.2, 0]},
+  { mesh: foothillsMesh,texture: grassTexture,mapping: BUMP_MAPPING,offset: [0, 0, -155]},
+  { mesh: pondMesh,texture: groundTexture,mapping: WATER_MAPPING,offset: [0, -0.1, 0] },
+  { mesh: mountainMesh, texture: mountainTexture, mapping: BUMP_MAPPING, offset: [0, terrainHeight(0, -60)-2, -88] },   // mountains: z = -88 .. -58, behind the trees
+  // a ring of hills all around the edge of the ground, so you never see where the ground ends
+  { mesh: hillRingMesh, texture: mountainTexture, mapping: BUMP_MAPPING, offset: [0, 0, 0] },
+  { mesh: fountainCylinderMesh,texture: groundTexture,mapping: 2,offset: [0, 0, 0]},
+  { mesh: pondRocksMesh,texture: rockTexture,mapping: 8,offset: [0, 0, 0]},
+  { mesh: sunMesh, texture: sunTexture.texture, animatedTexture: sunTexture, mapping: EMISSIVE_MAPPING, offset: sunPosition },
+  { mesh: moonMesh, texture: moonTexture, mapping: EMISSIVE_MAPPING, offset: moonPosition }
 ];
 const glassObjects = [];
 
@@ -1531,6 +1523,100 @@ function drawSmoke() {
     gl.disable(gl.BLEND);
     gl.useProgram(program);
 }
+const MAX_RIPPLES = 16;
+
+let rippleEvents = new Float32Array(MAX_RIPPLES * 4);
+let nextRipple = 0;
+let previousFountainTime = null;
+
+const rippleUniform = gl.getUniformLocation(
+    program,
+    "uRippleEvents[0]"
+);
+function updateFountainRipples(t) {
+
+    if (previousFountainTime === null) {
+        previousFountainTime = t;
+        return;
+    }
+
+    const previousTime = previousFountainTime;
+    previousFountainTime = t;
+
+    if (fountainAmount <= 0.0) return;
+
+    const count = fountainParticles.count;
+
+    for (let id = 0; id < count; id++) {
+
+        const angle = id * 2.399963;
+
+        const lifetime = 1.7 +
+            0.25 * fract(id * 0.83);
+
+        const impactTime = 9.0 * fountainAmount / 4.9;
+
+        // Some particles reset before reaching the water
+        if (impactTime >= lifetime) continue;
+
+        const previousPhase =
+            previousTime * 0.9 + id * 0.13;
+
+        const currentPhase =
+            t * 0.9 + id * 0.13;
+
+        const firstCycle = Math.floor(previousPhase / lifetime);
+        const lastCycle = Math.floor(currentPhase / lifetime);
+
+        for (let cycle = firstCycle; cycle <= lastCycle; cycle++) {
+
+            const impactPhase =
+                cycle * lifetime + impactTime;
+
+            if (impactPhase <= previousPhase ||
+                impactPhase > currentPhase) continue;
+
+            // Match the fountain vertex shader
+            const sprayType =
+                fract(id * 0.37) >= 0.65 ? 1.0 : 0.0;
+
+            const horizontalSpeed =
+                3.5 * sprayType *
+                (0.8 + 0.4 * fract(id * 0.61)) *
+                fountainAmount;
+
+            const x =
+                Math.cos(angle) * horizontalSpeed * impactTime +
+                0.08 * Math.sin(impactTime * 5.0 + id * 2.0);
+
+            const z =
+                Math.sin(angle) * horizontalSpeed * impactTime +
+                0.08 * Math.cos(impactTime * 4.0 + id * 1.5);
+
+            // Convert to water shader coordinates
+            const rippleX = x / 6.0;
+            const rippleZ = -z / 6.0;
+
+            // Actual impact timestamp
+            const impactTimestamp =
+                t - (currentPhase - impactPhase) / 0.9;
+
+            // Save ripple event
+            const index = nextRipple * 4;
+
+            rippleEvents[index] = rippleX;
+            rippleEvents[index + 1] = rippleZ;
+            rippleEvents[index + 2] = impactTimestamp;
+            rippleEvents[index + 3] = 1.0;
+
+            nextRipple = (nextRipple + 1) % MAX_RIPPLES;
+        }
+    }
+}
+
+function fract(x) {
+    return x - Math.floor(x);
+}
 function drawFountain(t) {
     if (fountainAmount <= 0.0) return;   // fountain is off (frozen pond)
     gl.useProgram(fountainProgram);
@@ -2402,25 +2488,26 @@ function sendDucksToShelter() {
 // Render loop
 let lastTime = 0;
 function render(time) {
-    const t = time / 1000;
-    const dt = Math.min(t - lastTime, 0.1);   // seconds since the last frame (capped if the tab was hidden)
-    lastTime = t;
-    updateDucks(dt, t);
-    // time of day: moves forward by itself, unless paused or the slider is being dragged
-    if (timePlaying && !draggingTime) cycleTime = (cycleTime + dt) % CYCLE;
-    updateSunAndMoon(cycleTime);
-    updateTimeUI();
-    updateWind(t);
-    updateSky();
-    updateFlight(dt);
-    keepCameraAboveGround();
-    updateCompass();
-    // generate the shadow map from the light's perspective
-    const lightSpaceMatrix = getLightSpaceMatrix();
-    renderShadowMap(lightSpaceMatrix);
-    console.log("Shadow pass error:", gl.getError());
-    // render the scene from the camera's perspective
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  const t = time / 1000;
+  const dt = Math.min(t - lastTime, 0.1);   // seconds since the last frame (capped if the tab was hidden)
+  lastTime = t;
+  updateDucks(dt, t);
+  updateFountainRipples(t);
+  // time of day: moves forward by itself, unless paused or the slider is being dragged
+  if (timePlaying && !draggingTime) cycleTime = (cycleTime + dt) % CYCLE;
+  updateSunAndMoon(cycleTime);
+  updateTimeUI();
+  updateWind(t);
+  updateSky();
+  updateFlight(dt);
+  keepCameraAboveGround(); 
+  updateCompass();
+  // generate the shadow map from the light's perspective
+  const lightSpaceMatrix = getLightSpaceMatrix();
+  renderShadowMap(lightSpaceMatrix);
+  console.log("Shadow pass error:", gl.getError());
+  // render the scene from the camera's perspective
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     // Send the light-space matrix to the main shader
     gl.uniformMatrix4fv(uLightSpaceMatrix, false, lightSpaceMatrix);
     // Bind the shadow map to texture unit 1
@@ -2455,7 +2542,9 @@ function render(time) {
     updateLamps();
     // Update procedural water
     gl.uniform1f(uTime, t);
-    gl.uniform3f(uWaterColor, 0.16, 0.32, 0.25);
+    gl.uniform3f(uWaterColor,0.16, 0.32, 0.25);
+    gl.useProgram(program);
+    gl.uniform4fv(rippleUniform, rippleEvents);
     gl.activeTexture(gl.TEXTURE0);
     //   for (const { mesh, texture, animatedTexture, mapping, offset } of objects) {
     // Only show the sun during daytime
@@ -2566,9 +2655,10 @@ function render(time) {
             gl.disable(gl.BLEND);
         }
     }
-    gl.uniform1f(uSpecular, 1.0);
-    // trees and street lights (trees.js)
-    drawPondRocks();
+  
+  gl.uniform1f(uSpecular, 1.0);
+  // trees and street lights (trees.js)
+    //   drawPondRocks();
     drawForest(forest, treeParts, drawPart, WIND);
     drawDandelions(dandelions, flowerParts, drawPart, bloomAmount, WIND);   // spring flowers (daisies)
     if (walking) drawShoes(walker, shoeParts, drawPart);   // your own shoes (walking mode)
@@ -2582,7 +2672,7 @@ function render(time) {
     drawSmoke();
     drawFountainStream(t);
     drawFountain(t);
-    if (reflectionFrame++ % REFLECTION_UPDATE_EVERY === 0) updateReflectionCube(t);
+    if(reflectionFrame++ % REFLECTION_UPDATE_EVERY === 0) updateReflectionCube(t);
     drawGlass();
     // particle systems (particles.js)
     if (snowing) {
