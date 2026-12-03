@@ -628,17 +628,6 @@ function createPond(segments = 128, width = 6, depth = 4) {
         for (let i = 0; i <= segments; i++) {
             const angle = (i / segments) * Math.PI * 2;
             // Smooth, irregular shoreline
-            // const irregularity =
-            //     1.0 +
-            //     0.10 * Math.sin(3.0 * angle) +
-            //     0.06 * Math.cos(2.0 * angle) +
-            //     0.035 * Math.sin(5.0 * angle) +
-            //     0.025 * Math.cos(7.0 * angle);
-
-            // const radius = r * irregularity;
-
-            // const x = width * radius * Math.cos(angle);
-            // const z = depth * radius * Math.sin(angle);
             const radius = r;
             const x = width * radius * Math.cos(angle);
             const z = depth * radius * Math.sin(angle);

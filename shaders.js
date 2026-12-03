@@ -51,6 +51,14 @@ in vec3 vNormal;
 in vec3 vTangent;
 in vec2 vTexCoord;
 
+#define MAX_RIPPLES 17
+
+uniform vec4 uRippleEvents[MAX_RIPPLES];
+// x = impact X
+// y = impact Z
+// z = impact time
+// w = impact strength
+
 uniform highp sampler2DShadow uShadowMap;
 uniform float uShadowStrength;
 uniform vec3 uLightDir;
@@ -190,6 +198,59 @@ vec3 lampLightAt(vec3 N, vec3 Kd) {
   return light;
 }
 
+float impactRipples(vec2 p, float t) {
+
+    float rippleHeight = 0.0;
+    float speed = 0.4;
+
+    for (int i = 0; i < MAX_RIPPLES; i++) {
+
+        vec4 event = uRippleEvents[i];
+
+        float age = (t - event.z) * speed;
+
+        // Allow ripples to live for 10 seconds
+        if (age < 0.0 || age > 10.0) continue;
+
+        float d = length(p - event.xy);
+
+        // Slowly expanding circular wave
+        float radius = 0.12 + age * 0.85;
+
+        float ringDistance = d - radius;
+
+        // Natural wave oscillation
+        float wave = sin(ringDistance * 22.0);
+
+        // Wider, softer ripple edges
+        float ring = exp(-abs(ringDistance) * 4.0);
+
+        // Very gradual energy loss
+        float fade = exp(-age * 0.12);
+
+        // Slowly disappear near the end
+        float endFade = 1.0 - smoothstep(7.0, 10.0, age);
+
+        // Gentle appearance after impact
+        float startFade = smoothstep(0.0, 0.15, age);
+
+        // Slightly reduce amplitude as the ripple expands
+        float distanceFade = 1.0 / (1.0 + age * 0.25);
+
+        rippleHeight +=
+            wave *
+            ring *
+            fade *
+            endFade *
+            startFade *
+            distanceFade *
+            0.016 *
+            event.w;
+    }
+
+    return rippleHeight;
+}
+
 float waterHeight(vec2 p, float t) {
 
     float h = 0.0;
@@ -214,18 +275,52 @@ float waterHeight(vec2 p, float t) {
 
     h += centerRipple * 0.018 * centerFade * uFountain;   // no fountain, no ripples
 
+    
     // Water impact zone around the fountain
-    float impactRadius = 1.0;   // where the outer spray lands (about 6 units from the middle)
+    float impactRadius = 1.0;
 
-    float impactDistance = abs(
-        centerDistance - impactRadius
+    // Distance from the fountain center
+    float irregularity =
+        0.025 * sin(atan(p.y, p.x) * 7.0 + t * 0.8) +
+        0.015 * sin(atan(p.y, p.x) * 11.0 - t * 0.5);
+
+    float impactDistance =
+        abs(centerDistance - impactRadius - irregularity);
+
+    // Expanding circular impact waves
+    float impactWave1 = sin(
+        impactDistance * 35.0 - t * 9.0
     );
 
-    float impactRipple = sin(
-        impactDistance * 45.0 - t * 8.0
+    float impactWave2 = sin(
+        impactDistance * 55.0 - t * 12.0
     );
-    float impactFade = exp(-impactDistance * 5.0);
-    h += impactRipple * 0.012 * impactFade * uFountain;
+
+    float impactWave3 = sin(
+        impactDistance * 75.0 - t * 15.0
+    );
+
+    // Combine waves at different frequencies
+    float impactRipple =
+        impactWave1 * 0.5 +
+        impactWave2 * 0.3 +
+        impactWave3 * 0.2;
+
+    // Keep ripples concentrated around the impact zone
+    float impactFade = exp(-impactDistance * 3.5);
+
+    // Reduce wave strength toward the center and outer edges
+    float impactStrength = smoothstep(0.0, 0.25, centerDistance);
+
+    // Final impact ripple
+    h += impactRipple *
+         0.014 *
+         impactFade *
+         impactStrength *
+         uFountain;
+
+    // Ripples created by individual fountain droplets
+    h += impactRipples(p, t);
     return h;
 }
 // Calculate animated water normals
@@ -352,11 +447,20 @@ void main() {
     float start = 0.6 * (1.0 - vTexCoord.x);
     baseColor = mix(green, gold, smoothstep(start, start + 0.4, uAutumn));
     n = vec3(0.0, 0.0, 1.0);
-  } else if (uMapping == 6) {
-    // Aspen bark: plain texture 
-    baseColor = texture(uTexture, vTexCoord).rgb;
-    n = vec3(0.0, 0.0, 1.0);
-  } else if (uMapping == 12) {
+  } else if (uMapping == 8) {
+
+    // Sample the rock texture
+    vec3 stone = texture(uTexture, vTexCoord).rgb;
+
+    // Slightly warm natural stone color
+    vec3 stoneTint = vec3(0.90, 0.87, 0.82);
+
+    baseColor = stone * stoneTint;
+
+    // Use the actual rock surface normals
+    n = normalize(vNormal);
+
+ } else if (uMapping == 12) {
     // Shoes: solid color
     baseColor = uColor;
     n = vec3(0.0, 0.0, 1.0);
@@ -399,7 +503,7 @@ void main() {
   vec3 Ka = mix(0.2, 0.45, snowCover) * baseColor;
   vec3 Kd = 0.8 * baseColor;
   vec3 Ks = vec3(0.5);
-  float shininess = 32.0;
+  float shininess = 08.0;
 
     N = normalize(TBN * n);
     vec3 L = normalize(uLightDir);
@@ -539,7 +643,7 @@ uniform float uTime;
 uniform float uCloudCoverage;
 uniform float uCloudSpeed;
 uniform float uWinter;
-uniform vec3 uWindDirection;
+
 out vec4 fragColor;
 
 // hash: a random number 0..1 for every grid cell; vnoise: smooth random values in between
@@ -628,9 +732,13 @@ void main() {
 
     vec3 cloudPosition = direction * cloudScale;
 
-    // Animate the clouds using wind directionally and over time
-    cloudPosition -= uWindDirection * uTime * uCloudSpeed;
-//cloudPosition -= vec3(0.4226, 0.0, -0.9063) * uTime * uCloudSpeed;
+    // Animate the clouds using wind
+    cloudPosition += vec3(
+        uTime * uCloudSpeed,
+        0.0,
+        uTime * uCloudSpeed * 0.3
+    );
+
     // Generate spherical cloud formations
     float cloudNoise = fbm3D(cloudPosition);
 
