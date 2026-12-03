@@ -415,66 +415,163 @@ function createDisk(radius = 15, segments = 64) {
         indices: new Uint16Array(indices)
     };
 }
+
 function createPondRocks(width = 6, depth = 4, rockCount = 100) {
+
     const positions = [];
     const normals = [];
     const tangents = [];
     const texCoords = [];
     const indices = [];
-    const rockSegments = 8;
-    const rockRings = 4;
-    const random = (min, max) => min + Math.random() * (max - min);
+
+    const rockSegments = 12;
+    const rockRings = 6;
+
+    const random = (min, max) =>
+        min + Math.random() * (max - min);
+
     for (let rock = 0; rock < rockCount; rock++) {
-        // Circular distribution around the entire pond
-        const angle = (rock / rockCount) * Math.PI * 2 + random(-0.025, 0.025);
-        // Elliptical pond boundary plus outward offset
-        const offset = random(0.25, 0.55);
+
+        // Position around the pond
+        const angle =
+            (rock / rockCount) * Math.PI * 2 +
+            random(-0.025, 0.025);
+
+        const offset = random(0.2, 0.55);
+
         const centerX = (width + offset) * Math.cos(angle);
-        const centerZ = (depth + offset) * Math.sin(angle); 
-        const rx = random(0.45, 0.80);
-        const ry = random(0.25, 0.50);
-        const rz = random(0.45, 0.80);
+        const centerZ = (depth + offset) * Math.sin(angle);
+
+        // Vary rock proportions
+        const rx = random(0.35, 0.95);
+        const ry = random(0.25, 0.25);
+        const rz = random(0.35, 0.97);
+
         const rotation = random(0, Math.PI * 2);
+
+        // Each rock gets its own shape
+        const shapeSeed = random(0, 100);
+
         const baseIndex = positions.length / 3;
         const vertices = [];
-        // Generate rock vertices
+
+        // Generate rock geometry
         for (let ring = 0; ring <= rockRings; ring++) {
-            const phi = (ring / rockRings) * Math.PI;
+
+            const v = ring / rockRings;
+            const phi = v * Math.PI;
+
             for (let i = 0; i <= rockSegments; i++) {
-                const theta = (i / rockSegments) * Math.PI * 2;
-                const irregularity = 1.0 + 0.13 * Math.sin(theta * 3.0 + rock) +
-                    0.08 * Math.cos(theta * 5.0 + rock * 0.7) + random(-0.035, 0.035);
-                let x = Math.sin(phi) * Math.cos(theta) * rx * irregularity;
+
+                const u = i / rockSegments;
+                const theta = u * Math.PI * 2;
+
+                // Organic angular distortion
+                const irregularity =
+                    1.0
+                    + 0.16 * Math.sin(theta * 3.0 + shapeSeed)
+                    + 0.10 * Math.cos(theta * 5.0 + shapeSeed * 0.7)
+                    + 0.07 * Math.sin(theta * 7.0 + shapeSeed * 1.3);
+
+                // Make the bottom wider and flatter
+                const verticalShape = Math.sin(phi);
+
+                let x =
+                    Math.cos(theta) *
+                    rx *
+                    irregularity *
+                    verticalShape;
+
+                let z =
+                    Math.sin(theta) *
+                    rz *
+                    irregularity *
+                    verticalShape;
+
+                // Flatten the lower part of the rock
                 let y = Math.cos(phi) * ry;
-                let z = Math.sin(phi) * Math.sin(theta) * rz * irregularity;
-               // Flatten the rock slightly
-                y *= 0.85;
-                // Rotate around vertical axis
-                const px = centerX + x * Math.cos(rotation) - z * Math.sin(rotation);
-                const py = y + ry * 0.12;
-                const pz = centerZ + x * Math.sin(rotation) + z * Math.cos(rotation);
+
+                // Give the top a rough, broken appearance
+                const topVariation =
+                    Math.sin(theta * 3.0 + shapeSeed) * 0.08 +
+                    Math.cos(theta * 5.0 + shapeSeed) * 0.05;
+
+                y += topVariation * verticalShape;
+
+                // Slightly flatten the bottom
+                if (y < -ry * 0.45) {
+                    y = -ry * 0.45;
+                }
+
+                // Add small surface irregularities
+                x += Math.sin(phi * 3.0 + shapeSeed) * 0.025;
+                z += Math.cos(phi * 4.0 + shapeSeed) * 0.025;
+
+                // Rotate rock
+                const px =
+                    centerX +
+                    x * Math.cos(rotation) -
+                    z * Math.sin(rotation);
+
+                // Embed rocks slightly into the ground
+                const py = y + ry * 0.35;
+
+                const pz =
+                    centerZ +
+                    x * Math.sin(rotation) +
+                    z * Math.cos(rotation);
+
                 vertices.push([px, py, pz]);
+
                 positions.push(px, py, pz);
-                texCoords.push(i / rockSegments, ring / rockRings);
+
+                // Texture coordinates
+                texCoords.push(
+                    u * 4.0,
+                    v * 3.0
+                );
             }
         }
-        // Generate triangle indices
+
+        // Triangle indices
         for (let ring = 0; ring < rockRings; ring++) {
+
             for (let i = 0; i < rockSegments; i++) {
-                const a = baseIndex + ring * (rockSegments + 1) + i;
+
+                const a =
+                    baseIndex +
+                    ring * (rockSegments + 1) + i;
+
                 const b = a + 1;
                 const c = a + rockSegments + 1;
                 const d = c + 1;
-                indices.push(a, c, b, b, c, d);
+
+                indices.push(a, c, b);
+                indices.push(b, c, d);
             }
         }
-        // Calculate vertex normals
+
+        // Calculate normals and tangents
         for (let ring = 0; ring <= rockRings; ring++) {
+
             for (let i = 0; i <= rockSegments; i++) {
-                const left = vertices[ring * (rockSegments + 1) + Math.max(0, i - 1)];
-                const right = vertices[ring * (rockSegments + 1) + Math.min(rockSegments, i + 1)];
-                const upper = vertices[Math.max(0, ring - 1) * (rockSegments + 1) + i];
-                const lower = vertices[Math.min(rockRings, ring + 1) * (rockSegments + 1) + i];
+
+                const left =
+                    vertices[ring * (rockSegments + 1) +
+                    Math.max(0, i - 1)];
+
+                const right =
+                    vertices[ring * (rockSegments + 1) +
+                    Math.min(rockSegments, i + 1)];
+
+                const upper =
+                    vertices[Math.max(0, ring - 1) *
+                    (rockSegments + 1) + i];
+
+                const lower =
+                    vertices[Math.min(rockRings, ring + 1) *
+                    (rockSegments + 1) + i];
+
                 const dx = [
                     right[0] - left[0],
                     right[1] - left[1],
@@ -490,14 +587,26 @@ function createPondRocks(width = 6, depth = 4, rockCount = 100) {
                 let nx = dz[1] * dx[2] - dz[2] * dx[1];
                 let ny = dz[2] * dx[0] - dz[0] * dx[2];
                 let nz = dz[0] * dx[1] - dz[1] * dx[0];
-                const length = Math.hypot(nx, ny, nz) || 1;
 
-                normals.push(nx / length,ny / length,nz / length);
-                const tangentLength = Math.hypot(...dx) || 1;
-                tangents.push(dx[0] / tangentLength,dx[1] / tangentLength,dx[2] / tangentLength);
+                const len = Math.hypot(nx, ny, nz) || 1;
+
+                normals.push(
+                    nx / len,
+                    ny / len,
+                    nz / len
+                );
+
+                const tangentLen = Math.hypot(...dx) || 1;
+
+                tangents.push(
+                    dx[0] / tangentLen,
+                    dx[1] / tangentLen,
+                    dx[2] / tangentLen
+                );
             }
         }
     }
+
     return {
         positions: new Float32Array(positions),
         normals: new Float32Array(normals),
