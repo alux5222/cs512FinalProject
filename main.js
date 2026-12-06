@@ -152,7 +152,7 @@ function createFountainParticles(count = 300) {
     gl.bindVertexArray(null);
     return {vao,count};
 }
-const fountainParticles = createFountainParticles(800);
+const fountainParticles = createFountainParticles(400);
 function bindAttribute(name, data, size) {
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
@@ -387,7 +387,6 @@ const rockTexture = loadTexture("images/rock.jpg");
 const sunTexture = loadAnimatedTexture("images/sun.mp4");
 const moonTexture = loadTexture("images/moon.jpg");
 const fountainDiskTexture = loadTexture("images/pondBottom.jpg");
-// const BUMP_MAPPING = 0, NORMAL_MAPPING = 1, EMISSIVE_MAPPING = 3;
 const BUMP_MAPPING = 0;
 const NORMAL_MAPPING = 1;
 const EMISSIVE_MAPPING = 3;
@@ -1435,20 +1434,14 @@ for(const top of house1.chimneyTops)
         carry: Math.random(),
     });
 }
-
 const smokeRand = (a,b) => a + Math.random() * (b-a);
-
-function updateSmoke(t)
-{
+function updateSmoke(t){
     const dt = smoke.lastTime === null? 0: Math.min(t-smoke.lastTime, 0.05);
     smoke.lastTime = t;
     if(dt === 0) return;
-
-    for(const emitter of smoke.emitters)
-    {
+    for(const emitter of smoke.emitters){
         emitter.carry += SMOKE.rate * dt;
-        while(emitter.carry >= 1 && smoke.particles.length < SMOKE_MAX)
-        {
+        while(emitter.carry >= 1 && smoke.particles.length < SMOKE_MAX){
             emitter.carry -= 1;
             smoke.particles.push({
                 x: emitter.position[0] + smokeRand(-SMOKE.emitRadius, SMOKE.emitRadius),
@@ -1464,163 +1457,113 @@ function updateSmoke(t)
         }
         emitter.carry = Math.min(emitter.carry, 1);
     }
-
-    for(let i = smoke.particles.length-1; i>=0; i--)
-    {
+    for(let i = smoke.particles.length-1; i>=0; i--){
         const p = smoke.particles[i];
         p.age += dt;
-        if(p.age >= p.life)
-        {
+        if(p.age >= p.life){
             smoke.particles[i] = smoke.particles[smoke.particles.length - 1];
             smoke.particles.pop();
             continue;
         }
-
         const a = p.age / p.life;
         const windPull = 0.25 + 0.9 * a;
         p.vx += (SMOKE.wind[0] - p.vx) * windPull * dt;
         p.vz += (SMOKE.wind[2] - p.vz) * windPull * dt;
         p.vy += (SMOKE.driftSpeed - p.vy) * 0.5 * dt;
-
         p.vx += Math.sin(t * 1.3 + p.seed * 20 + p.y * 0.4) * SMOKE.turbulence * dt;
         p.vz += Math.cos(t * 1.1 + p.seed * 17 + p.y * 0.4) * SMOKE.turbulence * dt;
-
         p.x += p.vx * dt;
         p.y += p.vy * dt;
         p.z += p.vz * dt;
     }
 }
-
 function drawSmoke() {
   const n = smoke.particles.length;
   if (n === 0) return;
-
   const toCamera = multiply(view, rotation);
-
-  const sorted = smoke.particles
+  const sorted = smoke.particles 
     .map(p => ({ p, z: transformPoint(toCamera, [p.x, p.y, p.z])[2] }))
     .sort((a, b) => a.z - b.z);
-
   for (let i = 0; i < n; i++) {
     const p = sorted[i].p;
     const a = p.age / p.life;
     const size = SMOKE.sizeStart + (SMOKE.sizeEnd - SMOKE.sizeStart) * Math.sqrt(a);
     smokeData.set([p.x, p.y, p.z, size, a, p.seed], i * 6);
   }
-
   gl.useProgram(smokeProgram);
   gl.uniformMatrix4fv(smokeUniforms.uView, false, toCamera);
   gl.uniformMatrix4fv(smokeUniforms.uProjection, false, projection);
   gl.uniform3fv(smokeUniforms.uLightColor, isDaytime ? [1.0, 0.95, 0.85] : [0.45, 0.55, 0.85]);
-  gl.uniform1f(smokeUniforms.uLightStrength,
-               isDaytime ? getDaylight() : 0.18 * Math.min(1.0, moonPosition[1] / 20));
-
+  gl.uniform1f(smokeUniforms.uLightStrength, isDaytime ? getDaylight() : 0.18 * Math.min(1.0, moonPosition[1] / 20));
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
   gl.depthMask(false);
   gl.disable(gl.CULL_FACE);
-
   gl.bindVertexArray(smoke.vao);
   gl.bindBuffer(gl.ARRAY_BUFFER, smoke.buffer);
   gl.bufferSubData(gl.ARRAY_BUFFER, 0, smokeData, 0, n * 6);
   gl.drawElementsInstanced(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0, n);
-
   gl.bindVertexArray(null);
   gl.depthMask(true);
   gl.disable(gl.BLEND);
   gl.useProgram(program);
 }
-const MAX_RIPPLES = 16;
-
+const MAX_RIPPLES = 5;
+const RIPPLE_SLEEP_TIME = 2.85; // seconds between accepted impacts
+let lastRippleTime = 0;
 let rippleEvents = new Float32Array(MAX_RIPPLES * 4);
 let nextRipple = 0;
 let previousFountainTime = null;
-
-const rippleUniform = gl.getUniformLocation(
-    program,
-    "uRippleEvents[0]"
-);
+const rippleUniform = gl.getUniformLocation(program,"uRippleEvents[0]");
 function updateFountainRipples(t) {
-
     if (previousFountainTime === null) {
         previousFountainTime = t;
         return;
     }
-
     const previousTime = previousFountainTime;
     previousFountainTime = t;
-
     if (fountainAmount <= 0.0) return;
-
     const count = fountainParticles.count;
-
     for (let id = 0; id < count; id++) {
-
         const angle = id * 2.399963;
-
-        const lifetime = 1.7 +
-            0.25 * fract(id * 0.83);
-
+        const lifetime = 1.7 + 0.25 * fract(id * 0.83);
         const impactTime = 9.0 * fountainAmount / 4.9;
-
         // Some particles reset before reaching the water
         if (impactTime >= lifetime) continue;
-
-        const previousPhase =
-            previousTime * 0.9 + id * 0.13;
-
-        const currentPhase =
-            t * 0.9 + id * 0.13;
-
+        const previousPhase = previousTime * 0.9 + id * 0.13;
+        const currentPhase = t * 0.9 + id * 0.13;
         const firstCycle = Math.floor(previousPhase / lifetime);
         const lastCycle = Math.floor(currentPhase / lifetime);
-
         for (let cycle = firstCycle; cycle <= lastCycle; cycle++) {
-
-            const impactPhase =
-                cycle * lifetime + impactTime;
-
-            if (impactPhase <= previousPhase ||
-                impactPhase > currentPhase) continue;
-
+            const impactPhase = cycle * lifetime + impactTime;
+            if (impactPhase <= previousPhase || impactPhase > currentPhase) continue;
             // Match the fountain vertex shader
-            const sprayType =
-                fract(id * 0.37) >= 0.65 ? 1.0 : 0.0;
-
-            const horizontalSpeed =
-                3.5 * sprayType *
-                (0.8 + 0.4 * fract(id * 0.61)) *
-                fountainAmount;
-
-            const x =
-                Math.cos(angle) * horizontalSpeed * impactTime +
-                0.08 * Math.sin(impactTime * 5.0 + id * 2.0);
-
-            const z =
-                Math.sin(angle) * horizontalSpeed * impactTime +
-                0.08 * Math.cos(impactTime * 4.0 + id * 1.5);
-
+            const sprayType = fract(id * 0.37) >= 0.65 ? 1.0 : 0.0;
+            const horizontalSpeed = 3.5 * sprayType * (0.8 + 0.4 * fract(id * 0.61)) * fountainAmount;
+            const x = Math.cos(angle) * horizontalSpeed * impactTime + 0.08 * Math.sin(impactTime * 5.0 + id * 2.0);
+            const z = Math.sin(angle) * horizontalSpeed * impactTime + 0.08 * Math.cos(impactTime * 4.0 + id * 1.5);
             // Convert to water shader coordinates
             const rippleX = x / 6.0;
             const rippleZ = -z / 6.0;
-
+            // Only create ripples away from the fountain center
+            if (rippleX * rippleX + rippleZ * rippleZ < 0.04) continue;
             // Actual impact timestamp
-            const impactTimestamp =
-                t - (currentPhase - impactPhase) / 0.9;
-
+            const impactTimestamp = t - (currentPhase - impactPhase) / 0.9;
+            // Save ripple event
+            // const index = nextRipple * 4;
+            // Skip impacts during the sleep interval
+            if (impactTimestamp - lastRippleTime < RIPPLE_SLEEP_TIME) continue;
+            lastRippleTime = impactTimestamp;
             // Save ripple event
             const index = nextRipple * 4;
-
             rippleEvents[index] = rippleX;
             rippleEvents[index + 1] = rippleZ;
             rippleEvents[index + 2] = impactTimestamp;
             rippleEvents[index + 3] = 1.0;
-
             nextRipple = (nextRipple + 1) % MAX_RIPPLES;
         }
     }
 }
-
 function fract(x) {
     return x - Math.floor(x);
 }
@@ -1691,7 +1634,6 @@ function updateSky() {
         to = sunsetColor;
         factor = daylight * 2;
     }
-
     const r = from[0] + (to[0] - from[0]) * factor;
     const g = from[1] + (to[1] - from[1]) * factor;
     const b = from[2] + (to[2] - from[2]) * factor;
@@ -1707,7 +1649,6 @@ function initiateReflection(){
     gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X+i, 0, gl.RGBA8, REFLECTION_SIZE, REFLECTION_SIZE, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-
     gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE);
@@ -1772,66 +1713,46 @@ function updateReflectionCube(t){
   gl.viewport(0, 0, canvas.width, canvas.height);
   gl.bindVertexArray(null);
 }
-
 const DUCK_RAD = Math.PI/180;
 const duckScale = (x, y, z) => [x,0,0,0, 0,y,0,0, 0,0,z,0, 0,0,0,1];
 const duckRotx = a => {const c = Math.cos(a), s = Math.sin(a); return [1,0,0,0, 0,c,s,0, 0,-s,c,0, 0,0,0,1];};
 const duckRotY = a => {const c = Math.cos(a), s = Math.sin(a); return [c,0,-s,0, 0,1,0,0, s,0,c,0, 0,0,0,1];};
 const duckRotZ = a => {const c = Math.cos(a), s = Math.sin(a); return [c,s,0,0, -s,c,0,0, 0,0,1,0, 0,0,0,1];};
-
-function drawDuckNode(node, parentWorld, draw)
-{
+function drawDuckNode(node, parentWorld, draw){
     const {part, joint = [0,0,0], angles = [0,0,0], offset = [0,0,0], tilt = [0,0,0], scale = [1,1,1], children = []} = node;
-
-    const jointMatrix = multiply(translate(...joint),
-                        multiply(duckRotZ(angles[2]*DUCK_RAD), 
-                        multiply(duckRotY(angles[1]*DUCK_RAD), duckRotx(angles[0]*DUCK_RAD))));
-    
+    const jointMatrix = multiply(translate(...joint),multiply(duckRotZ(angles[2]*DUCK_RAD),multiply(duckRotY(angles[1]*DUCK_RAD), duckRotx(angles[0]*DUCK_RAD))));
     const world = multiply(parentWorld, jointMatrix);
-
-    if(part)
-    {
+    if(part){
         const shape = multiply(translate(...offset),
                       multiply(duckRotZ(tilt[2]*DUCK_RAD), 
                       multiply(duckRotY(tilt[1]*DUCK_RAD), 
                       multiply(duckRotx(tilt[0]*DUCK_RAD), duckScale(...scale)))));
-        draw(part, multiply(world, shape));
+                      draw(part, multiply(world, shape));
     }
-
     for(const child of children)
         drawDuckNode(child, world, draw);
 }
-
-function drawDuck(duck, draw)
-{
-    const root = multiply(translate(...duck.position),
-                 multiply(duckRotY(duck.heading*DUCK_RAD), duckScale(duck.scale, duck.scale, duck.scale)));
+function drawDuck(duck, draw){
+    const root = multiply(translate(...duck.position), multiply(duckRotY(duck.heading*DUCK_RAD), duckScale(duck.scale, duck.scale, duck.scale)));
     drawDuckNode(duck.body, root, draw);
 }
-
-function findNode(node, name)
-{
+function findNode(node, name){
     if(node.name === name)
         return node;
-    for(const child of node.children || [])
-    {
+    for(const child of node.children || []){
         const found = findNode(child, name);
         if(found)
             return found;
     }
     return null;
 }
-
 const duckMix = (a, b, t) => a.map((v,i) => v+(b[i]-v)*t);
 const duckSmooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-
-function createDuckTexture(colorAt, scaleSize = 16)
-{
+function createDuckTexture(colorAt, scaleSize = 16){
     const size = 512;
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = size;
     const g = canvas.getContext("2d");
-
     const img = g.createImageData(size, size);
     for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
@@ -1839,9 +1760,8 @@ function createDuckTexture(colorAt, scaleSize = 16)
         const i = (y * size + x) * 4;
         img.data[i] = c[0]; img.data[i + 1] = c[1]; img.data[i + 2] = c[2]; img.data[i + 3] = 255;
     }
-    }
+}
     g.putImageData(img, 0, 0);
-
     g.lineWidth = 1;
     for (let row = 0; row * scaleSize * 0.5 < size + scaleSize; row++) {
         const y = row * scaleSize * 0.5;
@@ -1855,8 +1775,6 @@ function createDuckTexture(colorAt, scaleSize = 16)
         g.stroke();
         }
     }
-
-
     for (let i = 0; i < 6000; i++) {
         const x = Math.random() * size, y = Math.random() * size;
         g.strokeStyle = Math.random() < 0.5 ? "rgba(0,0,0,0.12)" : "rgba(255,255,255,0.12)";
@@ -1865,7 +1783,6 @@ function createDuckTexture(colorAt, scaleSize = 16)
         g.lineTo(x + (Math.random() - 0.5) * 3, y + 3 + Math.random() * 8);
         g.stroke();
     }
-
     const texture = gl.createTexture();
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -1879,7 +1796,6 @@ function createDuckTexture(colorAt, scaleSize = 16)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     return texture;
 }
-
 const duckTextures = {
     body: createDuckTexture((u, v) => {
         const back = 0.5 - 0.5 * Math.cos(2 * Math.PI * (u - 0.25));
@@ -1915,13 +1831,11 @@ function addDuck(x, z, heading, mode) {
   const duck = createDuck(duckParts, [x, 0.8, z]);
   duck.heading = heading;
   duck.scale = DUCK_SCALE * duckRand(0.9, 1.1);
-
   const nodes = {};
   for (const name of ["body", "neck", "head", "tail", "legL", "legR", "shinL", "shinR", "footL", "footR"]) {
     nodes[name] = findNode(duck.body, name);
     nodes[name].angles = nodes[name].angles || [0, 0, 0];
   }
-
   const ai = {
     mode,
     target: [x, z],
@@ -1960,216 +1874,122 @@ function duckPoint(angle, rMin, rMax) {
   }
   return [rMax * Math.cos(angle), rMax * Math.sin(angle)];
 }
-
 function findClosestAvailableDuck(food) {
-
     let candidates = [];
-
     for (const d of ducks) {
-
         // Skip ducks already approaching or eating food
         if (d.ai.foodTarget !== null) continue;
-
-        if (d.ai.mode === "toFood" ||
-            d.ai.mode === "eating") continue;
-
+        if (d.ai.mode === "toFood" || d.ai.mode === "eating") continue;
         if (d.ai.holding || d.ai.custom) continue;
-
         const p = d.duck.position;
-
-        const distance = Math.hypot(
-            food.x - p[0],
-            food.z - p[2]
-        );
-
-        candidates.push({
-            duck: d,
-            distance: distance
-        });
-        
+        const distance = Math.hypot(food.x - p[0],food.z - p[2]);
+        candidates.push({duck: d,distance: distance});
     }
-
     if (candidates.length === 0) return null;
-
     // Sort from closest to farthest
     candidates.sort((a, b) => a.distance - b.distance);
-
     const minDistance = candidates[0].distance;
-
     // Find ducks that are approximately equally close
-    const tied = candidates.filter(c =>
-        c.distance - minDistance <= FOOD_TIE_DISTANCE
-    );
-
+    const tied = candidates.filter(c => c.distance - minDistance <= FOOD_TIE_DISTANCE);
     // Randomly choose among equally close ducks
     const index = Math.floor(Math.random() * tied.length);
-
     return tied[index].duck;
 }
-
-
 function assignDuckFood() {
-
     if (snowing || iceAmount > 0) return;
-
     for (const food of duckFoodGroups) {
-
         // This food already belongs to another duck
         if (food.owner !== null) continue;
-
         const d = findClosestAvailableDuck(food);
-
         if (d === null) continue;
-
         // Assign ownership of this specific food group
         food.owner = d;
-
         const ai = d.ai;
-
         ai.foodTarget = food;
         ai.mode = "toFood";
-
         ai.target = [food.x, food.z];
-
         ai.custom = false;
         ai.holding = false;
         ai.holdAfter = false;
-
         ai.dipTarget = 0;
         ai.eatTimer = 0;
         ai.stuck = 0;
     }
 }
-
-function updateDuck(d, dt, t)
-{
+function updateDuck(d, dt, t){
     const duck = d.duck;
     const ai = d.ai;
     const duckNodes = d.nodes;
-
     const p = duck.position;
     const S = duck.scale;
-
     let r = Math.hypot(p[0], p[2]);
     let angle = Math.atan2(p[2], p[0]);
     let swimming = r < 14.5;
-
-    // ----------------------------------
     // MOVEMENT AND ARRIVAL
-    // ----------------------------------
-
     ai.timer -= dt;
     ai.stuck += dt;
-
     // Always calculate direction using the latest target
     let dx = ai.target[0] - p[0];
     let dz = ai.target[1] - p[2];
-
     let distance = Math.hypot(dx, dz);
-
     // Custom movement ending in a hold
     if (ai.custom && ai.holdAfter &&
         distance < 0.8 * S) {
-
         ai.custom = false;
         ai.holdAfter = false;
         ai.holding = true;
-
         ai.target = [p[0], p[2]];
     }
-
-    const arrivalDistance =
-        ai.mode === "toFood" ? 1.5 * S : 0.8 * S;
-
+    const arrivalDistance = ai.mode === "toFood" ? 1.5 * S : 0.8 * S;
     const reachedTarget = distance < arrivalDistance;
-
     // Do not use the stuck timeout to trigger eating!
-    const stuckTimeout =
-        ai.mode !== "toFood" &&
-        ai.mode !== "eating" &&
-        ai.stuck > (ai.custom ? 120 : 12);
-
+    const stuckTimeout = ai.mode !== "toFood" && ai.mode !== "eating" && ai.stuck > (ai.custom ? 120 : 12);
     if (!ai.holding && (reachedTarget || stuckTimeout)) {
-
         ai.stuck = 0;
-
         // Handle custom movement timeout
         if (ai.custom) {
-
             ai.custom = false;
-
             ai.mode = r < 14.5 ? "swim" : "walk";
-
-            ai.timer = ai.mode === "swim"
-                ? duckRand(20, 35)
-                : duckRand(12, 20);
+            ai.timer = ai.mode === "swim" ? duckRand(20, 35) : duckRand(12, 20);
         }
-
         // Reached food
         if (ai.mode === "toFood") {
-
             ai.mode = "eating";
-
             ai.dipTarget = 1;
             ai.dipTimer = 0.8;
             ai.eatTimer = 0;
-        }
-
-        else if (ai.mode === "eating") {
+        }else if (ai.mode === "eating") {
             // Stay at food until finished
         }
-
         // Swimming
         else if (ai.mode === "swim") {
-
             if (ai.timer > 0) {
-
                 ai.target = duckPoint(
                     angle + duckRand(-1, 1),
                     6,
                     11.5
                 );
-
             } else {
-
                 ai.mode = "toShore";
-
-                ai.target = duckPoint(
-                    angle + duckRand(-0.5, 0.5),
-                    18.5,
-                    18.5
-                );
+                ai.target = duckPoint(angle + duckRand(-0.5, 0.5),18.5,18.5);
             }
         }
-
         // Going to shore
         else if (ai.mode === "toShore") {
-
             ai.mode = "walk";
             ai.timer = duckRand(12, 20);
-
-            ai.target = duckPoint(
-                angle + duckRand(-0.7, 0.7),
-                17.5,
-                22.5
-            );
+            ai.target = duckPoint(angle + duckRand(-0.7, 0.7),17.5,22.5);
         }
-
         // Walking
         else if (ai.mode === "walk") {
-
             if (ai.timer > 0) {
-
                 ai.target = duckPoint(
                     angle + duckRand(-0.7, 0.7),
                     17.5,
                     22.5
                 );
-
             } else {
-
                 ai.mode = "toPond";
-
                 ai.target = duckPoint(
                     angle,
                     10,
@@ -2177,13 +1997,10 @@ function updateDuck(d, dt, t)
                 );
             }
         }
-
         // Returning to pond
         else {
-
             ai.mode = "swim";
             ai.timer = duckRand(20, 35);
-
             ai.target = duckPoint(
                 angle + duckRand(-1, 1),
                 6,
@@ -2191,58 +2008,35 @@ function updateDuck(d, dt, t)
             );
         }
     }
-
-    // ----------------------------------
     // EATING BEHAVIOR
-    // ----------------------------------
-
     if (ai.mode === "eating") {
-
         const food = ai.foodTarget;
-
         ai.eatTimer += dt;
-
         if (food !== null && ai.eatTimer >= 0.8) {
-
             ai.eatTimer = 0;
-
             let eaten = 0;
-
             // Only eat pellets belonging to this duck's food group
             for (let i = duckFoodPieces.length - 1; i >= 0; i--) {
-
                 if (duckFoodPieces[i].groupId === food.id) {
-
                     duckFoodPieces.splice(i, 1);
-
                     eaten++;
-
                     if (eaten >= 4) break;
                 }
             }
-
             ai.dipTarget = 1;
             ai.dipTimer = 0.4;
         }
-
         // Check whether this specific food group is finished
         const finished = food === null ||
-            !duckFoodPieces.some(piece =>
-                piece.groupId === food.id
-            );
-
+            !duckFoodPieces.some(piece => piece.groupId === food.id);
         if (finished) {
-
             duckFoodGroups = duckFoodGroups.filter(
                 group => group !== food
             );
-
             ai.foodTarget = null;
             ai.dipTarget = 0;
-
             ai.mode = "swim";
             ai.timer = duckRand(20, 35);
-
             ai.target = duckPoint(
                 angle + duckRand(-1, 1),
                 6,
@@ -2250,121 +2044,70 @@ function updateDuck(d, dt, t)
             );
         }
     }
-
-    // ----------------------------------
     // RECALCULATE TARGET DIRECTION
-    // ----------------------------------
-
     dx = ai.target[0] - p[0];
     dz = ai.target[1] - p[2];
-
     distance = Math.hypot(dx, dz) || 1;
-
-    // ----------------------------------
     // DUCK SEPARATION / COLLISION AVOIDANCE
-    // ----------------------------------
-
     let rx = 0;
     let rz = 0;
     let closest = 0;
-
     if (ai.mode !== "eating" && !ai.holding) {
-
         for (const o of ducks) {
-
             if (o.duck === duck) continue;
-
             const ax = p[0] - o.duck.position[0];
             const az = p[2] - o.duck.position[2];
-
             const dist = Math.hypot(ax, az) || 0.001;
             const comfort = 3.5 * S;
-
             if (dist < comfort) {
-
                 const w = (comfort - dist) / comfort;
-
                 rx += (ax / dist - 0.6 * az / dist) * w;
                 rz += (az / dist + 0.6 * ax / dist) * w;
-
                 closest = Math.max(closest, w);
             }
         }
     }
-
-    // ----------------------------------
     // HEADING
-    // ----------------------------------
-
     const vx = dx / distance + 2.5 * rx;
     const vz = dz / distance + 2.5 * rz;
-
     duck.heading = (duck.heading % 360 + 360) % 360;
-
     const wanted = Math.atan2(vx, vz) / DUCK_RAD;
-
     const turn = ((wanted - duck.heading + 540) % 360) - 180;
-
     const maxTurn = (swimming ? 60 : 100) * dt;
-
     // Update heading only once
     if (!ai.holding && ai.mode !== "eating") {
-
         duck.heading += Math.max(
             -maxTurn,
             Math.min(maxTurn, turn)
         );
     }
-
-    // ----------------------------------
     // SPEED AND POSITION
-    // ----------------------------------
-
     let speed = (swimming ? 1.8 : 1.4) * S * ai.speedFactor;
-
     speed *= Math.max(0.15, 1 - Math.abs(turn) / 100);
     speed *= 1 - 0.7 * ai.dip;
     speed *= 1 - 0.6 * closest;
-
     if (ai.holding || ai.mode === "eating") {
         speed = 0;
     }
-
     const h = duck.heading * DUCK_RAD;
-
     p[0] += Math.sin(h) * speed * dt;
     p[2] += Math.cos(h) * speed * dt;
-
     // Prevent ducks from swimming through the fountain
     const r2 = Math.hypot(p[0], p[2]);
     const minRadius = 0.8;
-
     if (r2 < minRadius && r2 > 0.001) {
         p[0] *= minRadius / r2;
         p[2] *= minRadius / r2;
     }
-
     // Recalculate position-dependent values
     r = Math.hypot(p[0], p[2]);
-
     const land = duckSmooth(14.5, 16.0, r);
-
     swimming = r < 14.5;
-
-    // ----------------------------------
     // WALKING ANIMATION
-    // ----------------------------------
-
-    ai.walkBlend += (
-        (ai.holding ? 0 : 1) - ai.walkBlend
-    ) * Math.min(1, dt * 4);
-
+    ai.walkBlend += ((ai.holding ? 0 : 1) - ai.walkBlend) * Math.min(1, dt * 4);
     const walking = land * ai.walkBlend;
-
     ai.stridePhase += (speed / S) * 6.0 * dt;
-
     const ph = ai.stridePhase;
-
     p[1] = duckHeight(r, S)
         + walking * 0.04 * S * Math.abs(Math.sin(ph))
         + (1 - land) * 0.02 * S * Math.sin(t * 2.2);
@@ -2373,62 +2116,36 @@ function updateDuck(d, dt, t)
         ["L", 0],
         ["R", Math.PI]
     ]) {
-
         const a = ph + offset;
-
         const hip = 32 * Math.sin(a) * walking;
-
         const knee = 45 * Math.max(0, -Math.cos(a)) * walking;
-
         duckNodes["leg" + side].angles[0] = hip;
         duckNodes["shin" + side].angles[0] = knee;
         duckNodes["foot" + side].angles[0] = -(hip + knee);
     }
-
     duckNodes.body.angles[2] =
         5 * Math.sin(ph) * walking
         + 1.5 * Math.sin(t * 1.8) * (1 - land);
-
     duckNodes.tail.angles[1] =
         10 * Math.sin(ph) * walking
         + 4 * Math.sin(t * 1.5);
-
-    // ----------------------------------
     // NECK AND HEAD DIPPING
-    // ----------------------------------
-
     if (ai.dipTarget === 1) {
-
         ai.dipTimer -= dt;
-
         if (ai.dipTimer <= 0) {
             ai.dipTarget = 0;
         }
     }
-
-    ai.dip += (
-        (ai.dipTarget - ai.dip) * Math.min(1, dt * 3)
-    );
-
+    ai.dip += ((ai.dipTarget - ai.dip) * Math.min(1, dt * 3));
     const dipNeck = 125 + 25 * land;
     const billDown = 65 + 5 * land;
-
-    const neck =
-        25
-        + (dipNeck - 25) * ai.dip
-        + 3 * Math.sin(t * 1.7) * (1 - ai.dip);
-
+    const neck =25 + (dipNeck - 25) * ai.dip + 3 * Math.sin(t * 1.7) * (1 - ai.dip);
     duckNodes.neck.angles[0] = neck;
-
-    duckNodes.head.angles[0] =
-        -neck + billDown * ai.dip;
+    duckNodes.head.angles[0] = -neck + billDown * ai.dip;
 }
-
 function separateDucks() {
-    for (let i = 0; i < ducks.length; i++) 
-    {
-        for (let j = i + 1; j < ducks.length; j++) 
-        {
+    for (let i = 0; i < ducks.length; i++){
+        for (let j = i + 1; j < ducks.length; j++){
         const a = ducks[i].duck, b = ducks[j].duck;
             const minDist = 2.2 * (a.scale + b.scale) / 2;
             const dx = b.position[0] - a.position[0], dz = b.position[2] - a.position[2];
@@ -2444,18 +2161,13 @@ function separateDucks() {
 }
 
 function updateDucks(dt, t) {
-
     assignDuckFood();
-
     for (const d of ducks) {
         updateDuck(d, dt, t);
     }
-
     separateDucks();
 }
-
-function feedDucks(target)
-{
+function feedDucks(target){
     const i = Math.floor(Math.random() * ducks.length);
     ducks[i].ai.mode = "toFood";
     ducks[i].ai.dipTarget  = 1;
@@ -2464,8 +2176,7 @@ function feedDucks(target)
     ducks[i].ai.custom = true;
     ducks[i].ai.stuck = 0;
 }
-function duckShelter(d, target)
-{
+function duckShelter(d, target){
     d.ai.target = target;
     d.ai.dipTarget  = 0;
     d.ai.custom = true;
@@ -2475,8 +2186,7 @@ function duckShelter(d, target)
 }
 function duckRelease() {
     console.log("releasing ducks from shelter");
-    for(const d of ducks)
-    {
+    for(const d of ducks){
         const p = d.duck.position;
         d.ai.holding = false;
         d.ai.holdAfter = false;
@@ -2487,13 +2197,10 @@ function duckRelease() {
         d.ai.stuck = 0;
     }
 }
-function sendDucksToShelter()
-{   
+function sendDucksToShelter(){   
     duckFoodPieces.length = 0;
     duckFoodGroups.length = 0;
-
     for (const d of ducks) {
-
         d.ai.foodTarget = null;
         d.ai.dipTarget = 0;
         d.ai.eatTimer = 0;
@@ -2505,205 +2212,193 @@ function sendDucksToShelter()
     duckShelter(ducks[3], [benches[3].x, benches[3].z]);
     duckShelter(ducks[4], [benches[4].x, benches[4].z]);
 }
-
 // Render loop
 let lastTime = 0;
 function render(time) {
-  const t = time / 1000;
-  const dt = Math.min(t - lastTime, 0.1);   // seconds since the last frame (capped if the tab was hidden)
-  lastTime = t;
-  updateDucks(dt, t);
-  updateFountainRipples(t);
-  // time of day: moves forward by itself, unless paused or the slider is being dragged
-  if (timePlaying && !draggingTime) cycleTime = (cycleTime + dt) % CYCLE;
-  updateSunAndMoon(cycleTime);
-  updateTimeUI();
-  updateWind(t);
-  updateSky();
-  updateFlight(dt);
-  keepCameraAboveGround(); 
-  updateCompass();
-  // generate the shadow map from the light's perspective
-  const lightSpaceMatrix = getLightSpaceMatrix();
-  renderShadowMap(lightSpaceMatrix);
-  console.log("Shadow pass error:", gl.getError());
-  // render the scene from the camera's perspective
-  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    // Send the light-space matrix to the main shader
-  gl.uniformMatrix4fv(uLightSpaceMatrix,false,lightSpaceMatrix);
-  // Bind the shadow map to texture unit 1
-  gl.activeTexture(gl.TEXTURE1);
-  gl.bindTexture(gl.TEXTURE_2D,shadowMap.depthTexture);
-  gl.uniform1i(uShadowMap, 1);
-  // Restore texture unit 0 for regular textures
-  gl.activeTexture(gl.TEXTURE0);
-  // camera: spin and tilt around the scene, then (if dragged past level) look up
-  const tilt = Math.max(dragRotX, MIN_TILT);
-  const lookUp = Math.min(dragRotX - MIN_TILT, 0);       // 0, or negative when looking up
-  rotation = multiply(rotateX(tilt), rotateY(dragRotY));   // spin around the vertical axis, then tilt down
-  // orbit around `focus` instead of the middle: move the scene so the focus point is where the middle was
-  // (view * rotation * translate(-focus) = view with an extra move of -(rotation * focus))
-  const f = transformPoint(rotation, focus);
-  view = multiply(rotateX(lookUp), translate(camX - f[0], camY - f[1], camZ - f[2]));
-  cameraTurn = multiply(rotateX(lookUp), rotation);
-  if (walking) {
-    // first person: turn the world around the eye, then move the eye to the middle
-    //   view * rotation = R * T(-eye), written as T(-(R * eye)) * R
-    if (!obstacles) obstacles = getObstacles();
-    updateWalker(walker, walkKeys, dt, obstacles);
-    rotation = multiply(rotateX(walker.pitch), rotateY(walker.yaw));
-    const e = transformPoint(rotation, walkerEye(walker));
-    view = translate(-e[0], -e[1], -e[2]);
-    cameraTurn = rotation;
-  }
-  drawSky(t);
-  gl.uniformMatrix4fv(uProjection, false, projection);
-  // update the lighting based on the sun and moon positions
-  updateLighting();
-  updateLamps();
+    const t = time / 1000;
+    const dt = Math.min(t - lastTime, 0.1);   // seconds since the last frame (capped if the tab was hidden)
+    lastTime = t;
+    updateDucks(dt, t);
+    updateFountainRipples(t);
+    // time of day: moves forward by itself, unless paused or the slider is being dragged
+    if (timePlaying && !draggingTime) cycleTime = (cycleTime + dt) % CYCLE;
+    updateSunAndMoon(cycleTime);
+    updateTimeUI();
+    updateWind(t);
+    updateSky();
+    updateFlight(dt);
+    keepCameraAboveGround(); 
+    updateCompass();
+    // generate the shadow map from the light's perspective
+    const lightSpaceMatrix = getLightSpaceMatrix();
+    renderShadowMap(lightSpaceMatrix);
+    console.log("Shadow pass error:", gl.getError());
+    // render the scene from the camera's perspective
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        // Send the light-space matrix to the main shader
+    gl.uniformMatrix4fv(uLightSpaceMatrix,false,lightSpaceMatrix);
+    // Bind the shadow map to texture unit 1
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D,shadowMap.depthTexture);
+    gl.uniform1i(uShadowMap, 1);
+    // Restore texture unit 0 for regular textures
+    gl.activeTexture(gl.TEXTURE0);
+    // camera: spin and tilt around the scene, then (if dragged past level) look up
+    const tilt = Math.max(dragRotX, MIN_TILT);
+    const lookUp = Math.min(dragRotX - MIN_TILT, 0);       // 0, or negative when looking up
+    rotation = multiply(rotateX(tilt), rotateY(dragRotY));   // spin around the vertical axis, then tilt down
+    // orbit around `focus` instead of the middle: move the scene so the focus point is where the middle was
+    // (view * rotation * translate(-focus) = view with an extra move of -(rotation * focus))
+    const f = transformPoint(rotation, focus);
+    view = multiply(rotateX(lookUp), translate(camX - f[0], camY - f[1], camZ - f[2]));
+    cameraTurn = multiply(rotateX(lookUp), rotation);
+    if (walking) {
+        // first person: turn the world around the eye, then move the eye to the middle
+        //   view * rotation = R * T(-eye), written as T(-(R * eye)) * R
+        if (!obstacles) obstacles = getObstacles();
+        updateWalker(walker, walkKeys, dt, obstacles);
+        rotation = multiply(rotateX(walker.pitch), rotateY(walker.yaw));
+        const e = transformPoint(rotation, walkerEye(walker));
+        view = translate(-e[0], -e[1], -e[2]);
+        cameraTurn = rotation;
+    }
+    drawSky(t);
+    gl.uniformMatrix4fv(uProjection, false, projection);
+    // update the lighting based on the sun and moon positions
+    updateLighting();
+    updateLamps();
     // Update procedural water
     gl.uniform1f(uTime, t);
     gl.uniform3f(uWaterColor,0.16, 0.32, 0.25);
     gl.useProgram(program);
     gl.uniform4fv(rippleUniform, rippleEvents);
     gl.activeTexture(gl.TEXTURE0);
-//   for (const { mesh, texture, animatedTexture, mapping, offset } of objects) {
+    // for (const { mesh, texture, animatedTexture, mapping, offset } of objects) {
     // Only show the sun during daytime
-
-  // winter: snow builds up and the aspens lose their leaves; summer: the reverse.
-  // Each changes by a small steady step every frame (dt / seconds), then is kept between 0 and 1.
-  if (snowing) snowAmount += dt / SNOW_BUILD_SECONDS;
-  else snowAmount -= dt / SNOW_MELT_SECONDS;
-
-  // LEAVES and FLOWERS for each season
-  const leavesBefore = leafAmount;
-  if (season === "spring" || season === "summer") {
-    leafAmount += dt / LEAF_GROW_SECONDS;                  // new green leaves come back one by one
-    autumnAmount -= dt / LEAF_TURN_SECONDS;                // (and are green)
-    if (season === "spring") bloomAmount += dt / BLOOM_SECONDS;   // flowers pop up at random
-  } else if (season === "fall") {
-    autumnAmount += dt / LEAF_TURN_SECONDS;                // turn yellow first...
-    if (autumnAmount > 0.7) {
-      // ...then drop: the stronger the wind, the faster they come off
-      leafAmount -= dt / FALL_LEAF_SECONDS * (0.4 + 1.6 * WIND.strength);
-    }
-    bloomAmount -= dt / WITHER_SECONDS;
-  } else {                                                 // winter: bare trees
-    leafAmount -= dt / LEAF_FALL_SECONDS;
-    bloomAmount -= dt / WITHER_SECONDS;
-  }
-  snowAmount = Math.min(1, Math.max(0, snowAmount));
-  leafAmount = Math.min(1, Math.max(0, leafAmount));
-  autumnAmount = Math.min(1, Math.max(0, autumnAmount));
-  bloomAmount = Math.min(1, Math.max(0, bloomAmount));
-  gl.uniform1f(uSnow, snowAmount);
-  gl.uniform1f(uLeaves, leafAmount);
-  gl.uniform1f(uAutumn, autumnAmount);
-  dropFallingLeaves(leavesBefore - leafAmount);
-
-  // POND: in winter the fountain winds down first, and the pond slowly freezes from the shore in.
-  // In summer the ice melts, and the fountain starts again once the water is open.
-  if (snowing) {
-    fountainAmount -= dt / FOUNTAIN_FADE_SECONDS;
-    iceAmount += dt / ICE_FREEZE_SECONDS;
-  } else {
-    iceAmount -= dt / ICE_MELT_SECONDS;
-    if (iceAmount <= 0) fountainAmount += dt / FOUNTAIN_FADE_SECONDS;
-  }
-  iceAmount = Math.min(1, Math.max(0, iceAmount));
-  fountainAmount = Math.min(1, Math.max(0, fountainAmount));
-  gl.uniform1f(uIce, iceAmount);
-  gl.uniform1f(uFountain, fountainAmount);
-
-  // no snow settles under the house roof
-  gl.uniform4f(uShelter, HOUSE_SHELTER.x0, HOUSE_SHELTER.z0, HOUSE_SHELTER.x1, HOUSE_SHELTER.z1);
-  gl.uniform1f(uShelterY, HOUSE_SHELTER.roofBottom);
-  gl.activeTexture(gl.TEXTURE0);
-  for (const { mesh, texture, animatedTexture, mapping, offset } of objects) {
-
-    // Hide celestial objects during overcast winter weather
-    if (snowing && (mesh === sunMesh || mesh === moonMesh)) continue;
-
-    // Normal day/night visibility
-    if (mesh === sunMesh && !isDaytime) continue;
-    if (mesh === moonMesh && isDaytime) continue;
-    if (animatedTexture) updateAnimatedTexture(animatedTexture);
-    // world-space model matrix for shadow calculation
-    const cylinderTransform = mesh === fountainCylinderMesh
-        ? multiply(translate(...offset), scale(0.15, 0.23, 0.15))
-        : translate(...offset);
-
-    gl.uniformMatrix4fv(uModel, false, cylinderTransform);
-    // sun and moon is independent of the camera, so they don't rotate with it. The rest of the scene does rotate with the camera.
-    if (mesh === sunMesh || mesh === moonMesh) {
-      const model = multiply(cameraTurn, translate(...offset));
-      gl.uniformMatrix4fv(uModelView, false, model);
-    } else {
-        let model;
-        if (mesh === fountainCylinderMesh) {
-            model = multiply(rotation,
-                multiply(translate(...offset), scale(0.15, 0.23, 0.15)));
-        } else {
-            model = multiply(rotation, translate(...offset));
+    // winter: snow builds up and the aspens lose their leaves; summer: the reverse.
+    // Each changes by a small steady step every frame (dt / seconds), then is kept between 0 and 1.
+    if (snowing) snowAmount += dt / SNOW_BUILD_SECONDS;
+    else snowAmount -= dt / SNOW_MELT_SECONDS;
+    // LEAVES and FLOWERS for each season
+    const leavesBefore = leafAmount;
+    if (season === "spring" || season === "summer") {
+        leafAmount += dt / LEAF_GROW_SECONDS;                  // new green leaves come back one by one
+        autumnAmount -= dt / LEAF_TURN_SECONDS;                // (and are green)
+        if (season === "spring") bloomAmount += dt / BLOOM_SECONDS;   // flowers pop up at random
+    } else if (season === "fall") {
+        autumnAmount += dt / LEAF_TURN_SECONDS;                // turn yellow first...
+        if (autumnAmount > 0.7) {
+            // ...then drop: the stronger the wind, the faster they come off
+            leafAmount -= dt / FALL_LEAF_SECONDS * (0.4 + 1.6 * WIND.strength);
         }
-        gl.uniformMatrix4fv(uModelView, false, multiply(view, model));
+        bloomAmount -= dt / WITHER_SECONDS;
+    } else {                                                 // winter: bare trees
+        leafAmount -= dt / LEAF_FALL_SECONDS;
+        bloomAmount -= dt / WITHER_SECONDS;
     }
-    gl.uniform1i(uMapping, mapping);
-    gl.uniform1f(uSpecular, (mesh === mountainMesh || mesh === hillRingMesh) ? 0.0 : 1.0);   // rock is matte: no shiny highlights
-    if (mesh === fountainDiskMesh || mesh === fountainCylinderMesh) {
-        gl.uniform1f(uShadowStrength, 0.0);
+    snowAmount = Math.min(1, Math.max(0, snowAmount));
+    leafAmount = Math.min(1, Math.max(0, leafAmount));
+    autumnAmount = Math.min(1, Math.max(0, autumnAmount));
+    bloomAmount = Math.min(1, Math.max(0, bloomAmount));
+    gl.uniform1f(uSnow, snowAmount);
+    gl.uniform1f(uLeaves, leafAmount);
+    gl.uniform1f(uAutumn, autumnAmount);
+    dropFallingLeaves(leavesBefore - leafAmount);
+
+    // POND: in winter the fountain winds down first, and the pond slowly freezes from the shore in.
+    // In summer the ice melts, and the fountain starts again once the water is open.
+    if (snowing) {
+        fountainAmount -= dt / FOUNTAIN_FADE_SECONDS;
+        iceAmount += dt / ICE_FREEZE_SECONDS;
     } else {
-        gl.uniform1f(uShadowStrength, snowing ? 0.0 : 1.0);
+        iceAmount -= dt / ICE_MELT_SECONDS;
+        if (iceAmount <= 0) fountainAmount += dt / FOUNTAIN_FADE_SECONDS;
     }
-    if (mesh === pondRocksMesh) {
-        gl.uniform3f(uColor, 0.34, 0.32, 0.29);
+    iceAmount = Math.min(1, Math.max(0, iceAmount));
+    fountainAmount = Math.min(1, Math.max(0, fountainAmount));
+    gl.uniform1f(uIce, iceAmount);
+    gl.uniform1f(uFountain, fountainAmount);
+    // no snow settles under the house roof
+    gl.uniform4f(uShelter, HOUSE_SHELTER.x0, HOUSE_SHELTER.z0, HOUSE_SHELTER.x1, HOUSE_SHELTER.z1);
+    gl.uniform1f(uShelterY, HOUSE_SHELTER.roofBottom);
+    gl.activeTexture(gl.TEXTURE0);
+    for (const { mesh, texture, animatedTexture, mapping, offset } of objects) {
+        // Hide celestial objects during overcast winter weather
+        if (snowing && (mesh === sunMesh || mesh === moonMesh)) continue;
+        // Normal day/night visibility
+        if (mesh === sunMesh && !isDaytime) continue;
+        if (mesh === moonMesh && isDaytime) continue;
+        if (animatedTexture) updateAnimatedTexture(animatedTexture);
+        // world-space model matrix for shadow calculation
+        const cylinderTransform = mesh === fountainCylinderMesh? multiply(translate(...offset), scale(0.15, 0.23, 0.15)): translate(...offset);
+        gl.uniformMatrix4fv(uModel, false, cylinderTransform);
+        // sun and moon is independent of the camera, so they don't rotate with it. The rest of the scene does rotate with the camera.
+        if (mesh === sunMesh || mesh === moonMesh) {
+        const model = multiply(cameraTurn, translate(...offset));
+        gl.uniformMatrix4fv(uModelView, false, model);
+        } else {
+            let model;
+            if (mesh === fountainCylinderMesh) {
+                model = multiply(rotation, multiply(translate(...offset), scale(0.15, 0.23, 0.15)));
+            } else {
+                model = multiply(rotation, translate(...offset));
+            }
+            gl.uniformMatrix4fv(uModelView, false, multiply(view, model));
+        }
+        gl.uniform1i(uMapping, mapping);
+        gl.uniform1f(uSpecular, (mesh === mountainMesh || mesh === hillRingMesh) ? 0.0 : 1.0);   // rock is matte: no shiny highlights
+        if (mesh === fountainDiskMesh || mesh === fountainCylinderMesh) {
+            gl.uniform1f(uShadowStrength, 0.0);
+        } else {
+            gl.uniform1f(uShadowStrength, snowing ? 0.0 : 1.0);
+        }
+        if (mesh === pondRocksMesh) {
+            gl.uniform3f(uColor, 0.34, 0.32, 0.29);
+        }
+        if (mesh === fountainCylinderMesh) {
+            gl.uniform3f(uColor, 0.35, 0.38, 0.34);
+        }
+        if (mesh === pondMesh) {
+            gl.enable(gl.BLEND);
+            gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+            gl.depthMask(false);
+        }
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+        gl.bindVertexArray(mesh.vao);
+        gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
+        if (mesh === pondMesh) {
+            gl.depthMask(true);
+            gl.disable(gl.BLEND);
+        }
     }
-    if (mesh === fountainCylinderMesh) {
-        gl.uniform3f(uColor, 0.35, 0.38, 0.34);
+    gl.uniform1f(uSpecular, 1.0);
+    // trees and street lights (trees.js)
+    //   drawPondRocks();
+    drawForest(forest, treeParts, drawPart, WIND);
+    drawDandelions(dandelions, flowerParts, drawPart, bloomAmount, WIND);   // spring flowers (daisies)
+    if (walking) drawShoes(walker, shoeParts, drawPart);   // your own shoes (walking mode)
+    drawLamps(lamps, treeParts, drawPart);
+    drawBenches(benches, benchParts, drawPart);
+    for (const d of ducks) drawDuck(d.duck, drawDuckPart);
+    drawDuckEyes();
+    drawDuckFood();
+    drawStars(t);
+    updateSmoke(t);
+    drawSmoke();
+    drawFountainStream(t);
+    drawFountain(t);
+    if(reflectionFrame++ % REFLECTION_UPDATE_EVERY === 0) updateReflectionCube(t);
+    drawGlass();
+    // particle systems (particles.js)
+    if (snowing) {
+        updateSnow(snow, dt, t, HOUSE_SHELTER, SMOKE.wind);
+        drawParticles(snow);
     }
-    if (mesh === pondMesh) {
-        gl.enable(gl.BLEND);
-        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-        gl.depthMask(false);
-    }
-
-    gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.bindVertexArray(mesh.vao);
-    gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
-
-    if (mesh === pondMesh) {
-        gl.depthMask(true);
-        gl.disable(gl.BLEND);
-    }
-  }
-  gl.uniform1f(uSpecular, 1.0);
-  // trees and street lights (trees.js)
-//   drawPondRocks();
-  drawForest(forest, treeParts, drawPart, WIND);
-  drawDandelions(dandelions, flowerParts, drawPart, bloomAmount, WIND);   // spring flowers (daisies)
-  if (walking) drawShoes(walker, shoeParts, drawPart);   // your own shoes (walking mode)
-  drawLamps(lamps, treeParts, drawPart);
-  drawBenches(benches, benchParts, drawPart);
-  for (const d of ducks) drawDuck(d.duck, drawDuckPart);
-  drawDuckEyes();
-  drawDuckFood();
-  drawStars(t);
-  updateSmoke(t);
-  drawSmoke();
-  drawFountainStream(t);
-  drawFountain(t);
-  if(reflectionFrame++ % REFLECTION_UPDATE_EVERY === 0) updateReflectionCube(t);
-  drawGlass();
-  // particle systems (particles.js)
-  if (snowing) {
-    updateSnow(snow, dt, t, HOUSE_SHELTER, SMOKE.wind);
-    drawParticles(snow);
-  }
-  // falling leaves: the same color as the leaves on the trees (green ... golden)
-  updateFallingLeaves(fallingLeaves, dt, t, SMOKE.wind);
-  const g = autumnAmount;
-  fallingLeaves.color = [0.30 + 0.62 * g, 0.50 + 0.08 * g, 0.15 - 0.11 * g];
-  drawParticles(fallingLeaves);
-  requestAnimationFrame(render);
+    // falling leaves: the same color as the leaves on the trees (green ... golden)
+    updateFallingLeaves(fallingLeaves, dt, t, SMOKE.wind);
+    const g = autumnAmount;
+    fallingLeaves.color = [0.30 + 0.62 * g, 0.50 + 0.08 * g, 0.15 - 0.11 * g];
+    drawParticles(fallingLeaves);
+    requestAnimationFrame(render);
 }
 requestAnimationFrame(render);
