@@ -50,7 +50,7 @@ in vec3 vNormal;
 in vec3 vTangent;
 in vec2 vTexCoord;
 
-#define MAX_RIPPLES 5
+#define MAX_RIPPLES 10
 
 uniform vec4 uRippleEvents[MAX_RIPPLES];
 // x = impact X
@@ -139,49 +139,31 @@ float height(vec2 uv) {
 
 
 float calculateShadow(vec4 lightSpacePosition, vec3 N, vec3 L) {
-
     // Convert from clip space to normalized device coordinates
     vec3 projected = lightSpacePosition.xyz /
                      lightSpacePosition.w;
-
     // Convert from [-1, 1] to [0, 1]
     projected = projected * 0.5 + 0.5;
-
     // Outside the shadow map boundaries
     if (projected.x < 0.0 || projected.x > 1.0 ||
         projected.y < 0.0 || projected.y > 1.0 ||
         projected.z < 0.0 || projected.z > 1.0) {
-
         return 0.0;
     }
-
     float currentDepth = projected.z;
-
     // Prevent self-shadowing artifacts
-    float bias = max(
-        0.002 * (1.0 - dot(N, L)),
-        0.0005
-    );
-
+    float bias = max(0.002 * (1.0 - dot(N, L)),0.0005);
     // Size of one pixel in the shadow map
-    vec2 texelSize =
-        1.0 / vec2(textureSize(uShadowMap, 0));
-
+    vec2 texelSize = 1.0 / vec2(textureSize(uShadowMap, 0));
     float shadow = 0.0;
-
     // Percentage Closer Filtering (3x3)
     for (int x = -1; x <= 1; x++) {
         for (int y = -1; y <= 1; y++) {
-
             vec2 offset = vec2(x, y) * texelSize * 1.5;
             // sampler2DShadow: returns 1 if lit, 0 if in shadow (blended between texels)
-            shadow += 1.0 - texture(
-                uShadowMap,
-                vec3(projected.xy + offset, currentDepth - bias)
-            );
+            shadow += 1.0 - texture(uShadowMap,vec3(projected.xy + offset, currentDepth - bias));
         }
     }
-
     // Average the nine shadow samples
     return shadow / 9.0;
 }

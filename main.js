@@ -1508,8 +1508,8 @@ function drawSmoke() {
   gl.disable(gl.BLEND);
   gl.useProgram(program);
 }
-const MAX_RIPPLES = 5;
-const RIPPLE_SLEEP_TIME = 2.85; // seconds between accepted impacts
+const MAX_RIPPLES = 10;
+const RIPPLE_SLEEP_TIME = 1.0; // seconds between impacts
 let lastRippleTime = 0;
 let rippleEvents = new Float32Array(MAX_RIPPLES * 4);
 let nextRipple = 0;
