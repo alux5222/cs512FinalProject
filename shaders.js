@@ -19,7 +19,6 @@ out vec4 vLightSpacePosition;
 out vec3 vWorldPos;   // world-space position (snow patches)
 
 void main() {
-
   vec4 p = uModelView * vec4(aPosition, 1.0);
   vPosition = p.xyz;
 
@@ -51,7 +50,7 @@ in vec3 vNormal;
 in vec3 vTangent;
 in vec2 vTexCoord;
 
-#define MAX_RIPPLES 17
+#define MAX_RIPPLES 10
 
 uniform vec4 uRippleEvents[MAX_RIPPLES];
 // x = impact X
@@ -140,49 +139,31 @@ float height(vec2 uv) {
 
 
 float calculateShadow(vec4 lightSpacePosition, vec3 N, vec3 L) {
-
     // Convert from clip space to normalized device coordinates
     vec3 projected = lightSpacePosition.xyz /
                      lightSpacePosition.w;
-
     // Convert from [-1, 1] to [0, 1]
     projected = projected * 0.5 + 0.5;
-
     // Outside the shadow map boundaries
     if (projected.x < 0.0 || projected.x > 1.0 ||
         projected.y < 0.0 || projected.y > 1.0 ||
         projected.z < 0.0 || projected.z > 1.0) {
-
         return 0.0;
     }
-
     float currentDepth = projected.z;
-
     // Prevent self-shadowing artifacts
-    float bias = max(
-        0.002 * (1.0 - dot(N, L)),
-        0.0005
-    );
-
+    float bias = max(0.002 * (1.0 - dot(N, L)),0.0005);
     // Size of one pixel in the shadow map
-    vec2 texelSize =
-        1.0 / vec2(textureSize(uShadowMap, 0));
-
+    vec2 texelSize = 1.0 / vec2(textureSize(uShadowMap, 0));
     float shadow = 0.0;
-
     // Percentage Closer Filtering (3x3)
     for (int x = -1; x <= 1; x++) {
         for (int y = -1; y <= 1; y++) {
-
             vec2 offset = vec2(x, y) * texelSize * 1.5;
             // sampler2DShadow: returns 1 if lit, 0 if in shadow (blended between texels)
-            shadow += 1.0 - texture(
-                uShadowMap,
-                vec3(projected.xy + offset, currentDepth - bias)
-            );
+            shadow += 1.0 - texture(uShadowMap,vec3(projected.xy + offset, currentDepth - bias));
         }
     }
-
     // Average the nine shadow samples
     return shadow / 9.0;
 }
@@ -197,149 +178,80 @@ vec3 lampLightAt(vec3 N, vec3 Kd) {
   }
   return light;
 }
-
 float impactRipples(vec2 p, float t) {
-
     float rippleHeight = 0.0;
-    float speed = 0.4;
-
     for (int i = 0; i < MAX_RIPPLES; i++) {
-
         vec4 event = uRippleEvents[i];
-
-        float age = (t - event.z) * speed;
-
-        // Allow ripples to live for 10 seconds
-        if (age < 0.0 || age > 10.0) continue;
-
+        if (event.w <= 0.0) continue;
+        float age = (t - event.z) * 0.4;
+        if (age < 0.0 || age > 8.0) continue;
         float d = length(p - event.xy);
-
-        // Slowly expanding circular wave
-        float radius = 0.12 + age * 0.85;
-
-        float ringDistance = d - radius;
-
-        // Natural wave oscillation
-        float wave = sin(ringDistance * 22.0);
-
-        // Wider, softer ripple edges
-        float ring = exp(-abs(ringDistance) * 4.0);
-
-        // Very gradual energy loss
-        float fade = exp(-age * 0.12);
-
-        // Slowly disappear near the end
-        float endFade = 1.0 - smoothstep(7.0, 10.0, age);
-
-        // Gentle appearance after impact
-        float startFade = smoothstep(0.0, 0.15, age);
-
-        // Slightly reduce amplitude as the ripple expands
-        float distanceFade = 1.0 / (1.0 + age * 0.25);
-
-        rippleHeight +=
-            wave *
-            ring *
-            fade *
-            endFade *
-            startFade *
-            distanceFade *
-            0.016 *
-            event.w;
+        if (d > 1.5) continue;
+        float ringDistance = d - (0.12 + age * 0.15);
+        float ring = 1.0 - smoothstep(0.0, 0.08, abs(ringDistance));
+        float wave = sin(ringDistance * 16.0);
+        float fade = 1.0 - smoothstep(0.0, 2.0, age);
+        rippleHeight += wave * ring * fade * 0.012 * event.w;
     }
-
     return rippleHeight;
 }
-
 float waterHeight(vec2 p, float t) {
-
     float h = 0.0;
-
     // Gentle background waves
-    h += 0.015 * sin(
-        dot(p, vec2(1.0, 0.5)) * 3.0 + t * 1.2
-    );
-
-    h += 0.010 * sin(
-        dot(p, vec2(-0.7, 1.0)) * 4.5 + t * 1.7
-    );
-
+    // h += 0.015 * sin(
+    //     dot(p, vec2(1.0, 0.5)) * 3.0 + t * 1.2
+    // );
+    // h += 0.010 * sin(
+    //     dot(p, vec2(-0.7, 1.0)) * 4.5 + t * 1.7
+    // );
+    h += 0.010 * sin(dot(p, vec2(1.0, 0.5)) * 3.0 + t);
     // Central fountain ripples
     float centerDistance = length(p);
-
-    float centerRipple = sin(
-        centerDistance * 12.0 - t * 5.0
-    );
-
-    float centerFade = exp(-centerDistance * 1.5);
-
-    h += centerRipple * 0.018 * centerFade * uFountain;   // no fountain, no ripples
-
-    
+    // Gentle expanding waves from the fountain center
+    float centerWave = sin(centerDistance * 10.0 - t * 3.5);
+    float centerFade = 1.0 - smoothstep(0.0, 1.5, centerDistance);
+    h += centerWave * 0.012 * centerFade * uFountain;  
     // Water impact zone around the fountain
-    float impactRadius = 1.0;
-
+    float impactRadius = 1.5;
     // Distance from the fountain center
-    float irregularity =
-        0.025 * sin(atan(p.y, p.x) * 7.0 + t * 0.8) +
-        0.015 * sin(atan(p.y, p.x) * 11.0 - t * 0.5);
-
-    float impactDistance =
-        abs(centerDistance - impactRadius - irregularity);
-
+    // float irregularity =
+    //     0.025 * sin(atan(p.y, p.x) * 7.0 + t * 0.8) +
+    //     0.015 * sin(atan(p.y, p.x) * 11.0 - t * 0.5);
+    float impactDistance = abs(centerDistance - impactRadius);
+        // abs(centerDistance - impactRadius - irregularity);
     // Expanding circular impact waves
-    float impactWave1 = sin(
-        impactDistance * 35.0 - t * 9.0
-    );
-
-    float impactWave2 = sin(
-        impactDistance * 55.0 - t * 12.0
-    );
-
-    float impactWave3 = sin(
-        impactDistance * 75.0 - t * 15.0
-    );
-
+    float impactWave1 = sin(impactDistance * 35.0 - t * 9.0);
+    // float impactWave2 = sin(
+    //     impactDistance * 55.0 - t * 12.0
+    // );
+    // float impactWave3 = sin(
+    //     impactDistance * 75.0 - t * 15.0
+    // );
     // Combine waves at different frequencies
-    float impactRipple =
-        impactWave1 * 0.5 +
-        impactWave2 * 0.3 +
-        impactWave3 * 0.2;
-
+    float impactRipple = impactWave1 * 0.5 ;
+        // impactWave2 * 0.3;
+        // impactWave3 * 0.2;
     // Keep ripples concentrated around the impact zone
     float impactFade = exp(-impactDistance * 3.5);
-
     // Reduce wave strength toward the center and outer edges
-    float impactStrength = smoothstep(0.0, 0.25, centerDistance);
-
+    float impactStrength = smoothstep(0.0, 0.1, centerDistance);
     // Final impact ripple
-    h += impactRipple *
-         0.014 *
-         impactFade *
-         impactStrength *
-         uFountain;
-
+    h += impactRipple * 0.014 * impactFade * impactStrength * uFountain;
     // Ripples created by individual fountain droplets
     h += impactRipples(p, t);
     return h;
 }
 // Calculate animated water normals
 vec3 calculateWaterNormal(vec2 uv, float time) {
-
-    float e = 0.003;
-
+    float e = 0.006;
     float hL = waterHeight(uv - vec2(e, 0.0), time);
     float hR = waterHeight(uv + vec2(e, 0.0), time);
-
     float hD = waterHeight(uv - vec2(0.0, e), time);
     float hU = waterHeight(uv + vec2(0.0, e), time);
-
     float dx = (hR - hL) / (2.0 * e);
     float dy = (hU - hD) / (2.0 * e);
-
     return normalize(vec3(-dx, -dy, 1.0));
 }
-
 void main() {
     // Glowing solid color for the lamp bulbs (no lighting yet)
     if (uMapping == 4) {
@@ -371,11 +283,9 @@ void main() {
         float iceLine = 1.2 - uIce * 1.4;
         float frozen = smoothstep(iceLine, iceLine + 0.05, edge);
         waterN = normalize(mix(waterN, vec3(0.0, 0.0, 1.0), frozen));   // ice is flat: no waves
-
         N = normalize(TBN * waterN);
         vec3 L = normalize(uLightDir);
         vec3 V = normalize(-vPosition);
-
         // Fresnel reflection
         float fresnel = pow(1.0 - max(dot(N, V), 0.0), 5.0);
         // Water diffuse lighting
@@ -401,12 +311,10 @@ void main() {
         float shadow = calculateShadow(vLightSpacePosition, N, L);
         shadow *= uShadowStrength;
         vec3 finalWater = ambient + (1.0 - shadow) * (diffuseLight + specularLight);
-
         // ICE look: pale blue-white with thin cracks, a soft shine, and snow on top in winter
         if (frozen > 0.0) {
           float crack = 1.0 - smoothstep(0.0, 0.03, abs(vnoise(vWorldPos.xz * 0.6) - 0.5));
-          vec3 iceColor = mix(vec3(0.55, 0.70, 0.80), vec3(0.88, 0.94, 0.98),
-                              clamp(crack * 0.7 + 0.3 * vnoise(vWorldPos.xz * 2.0), 0.0, 1.0));
+          vec3 iceColor = mix(vec3(0.55, 0.70, 0.80), vec3(0.88, 0.94, 0.98), clamp(crack * 0.7 + 0.3 * vnoise(vWorldPos.xz * 2.0), 0.0, 1.0));
           float iceSnow = snowCoverAt(vWorldPos, 1.0, uSnow * 0.9, 2.4);   // snow settles on the ice too
           iceColor = mix(iceColor, vec3(0.95, 0.97, 1.0), iceSnow);
           float iceDiff = max(dot(N, L), 0.0);
@@ -448,18 +356,13 @@ void main() {
     baseColor = mix(green, gold, smoothstep(start, start + 0.4, uAutumn));
     n = vec3(0.0, 0.0, 1.0);
   } else if (uMapping == 8) {
-
     // Sample the rock texture
     vec3 stone = texture(uTexture, vTexCoord).rgb;
-
     // Slightly warm natural stone color
     vec3 stoneTint = vec3(0.90, 0.87, 0.82);
-
     baseColor = stone * stoneTint;
-
     // Use the actual rock surface normals
     n = normalize(vNormal);
-
  } else if (uMapping == 12) {
     // Shoes: solid color
     baseColor = uColor;
@@ -475,7 +378,6 @@ void main() {
     n = normalize(texture(uTexture, vTexCoord).rgb * 2.0 - 1.0);
     baseColor = vec3(0.85, 0.65, 0.3);
   }
-
   // SNOW COVER: snow sticks where the surface faces up (ground, roof, fir cones, mountain
   // slopes) and slides off steep faces (walls, trunks, cliffs).
   float facingUp = dot(normalize(vNormal), uUpDir);   // 1 = flat, 0 = wall
@@ -498,18 +400,15 @@ void main() {
   float drift = 0.95 + 0.05 * vnoise(vWorldPos.xz * 0.8);
   baseColor = mix(baseColor, vec3(0.95, 0.97, 1.0) * drift, snowCover);
   n = normalize(mix(n, vec3(0.0, 0.0, 1.0), snowCover * 0.8));   // keep a hint of the bumps under the snow
-
   // snow bounces light around, so its shadows are lighter (more ambient light)
   vec3 Ka = mix(0.2, 0.45, snowCover) * baseColor;
   vec3 Kd = 0.8 * baseColor;
   vec3 Ks = vec3(0.5);
   float shininess = 08.0;
-
     N = normalize(TBN * n);
     vec3 L = normalize(uLightDir);
     vec3 V = normalize(-vPosition);
     vec3 R = reflect(-L, N);
-
     float diff = max(dot(N, L), 0.0);
     // Trees: soft lighting so parts facing away from the light don't go black.
     //   Leaves are thin, so light shows through from either side (abs).
@@ -517,11 +416,9 @@ void main() {
     if (uMapping == 5) diff = 0.45 + 0.55 * abs(dot(N, L));
     if (uMapping == 6) diff = 0.5 + 0.5 * dot(N, L);
     float spec = pow(max(dot(V, R), 0.0), shininess);
-
     vec3 ambient = Ka * (0.5 + 0.5 * uLightIntensity);
     vec3 diffuse = uLightColor * Kd * diff * uLightIntensity;
     vec3 specular = uLightColor * Ks * spec * uLightIntensity * uSpecular;
-
     // STREET LAMPS: each bulb is a point light. Light gets weaker with distance (attenuation),
     // so every lamp lights a pool around itself.
     vec3 lampLight = vec3(0.0);
@@ -538,104 +435,64 @@ void main() {
   // Reduce directional shadows during overcast weather
   shadow *= uShadowStrength;
   fragColor = vec4(ambient + (1.0 - shadow) * (diffuse + specular) + lampLight * uLampStrength, 1.0);
-}
-`;
+}`;
 // STAR Vertex Shader
 const STAR_VERTEX_SHADER = `#version 300 es
 in vec3 aPosition;
 in float aSize;
 in float aPhase;
-
 uniform mat4 uModelView;
 uniform mat4 uProjection;
 uniform float uTime;
-
 out float vBrightness;
-
 void main() {
   gl_Position = uProjection * uModelView * vec4(aPosition, 1.0);
-
   gl_PointSize = aSize;
-
   // Twinkling animation
   vBrightness = 0.75 + 0.25 * sin(uTime * 2.0 + aPhase);
-}
-`;
+}`;
 // STAR Fragment Shader
 const STAR_FRAGMENT_SHADER = `#version 300 es
-
 precision mediump float;
-
 in float vBrightness;
-
 uniform float uVisibility;
-
 out vec4 fragColor;
-
 void main() {
   float dist = length(gl_PointCoord - vec2(0.5));
-
   if (dist > 0.5) {
     discard;
   }
-
   float glow = 1.0 - smoothstep(0.0, 0.5, dist);
-
   fragColor = vec4(vec3(0.9, 0.95, 1.0), glow * vBrightness * uVisibility);
-}
-`;
-
+}`;
 const SHADOW_VERTEX_SHADER = `#version 300 es
-
 in vec3 aPosition;
-
 uniform mat4 uLightSpaceMatrix;
 uniform mat4 uModel;
-
 void main() {
     gl_Position = uLightSpaceMatrix *
                   uModel *
                   vec4(aPosition, 1.0);
-}
-`;
-
+}`;
 const SHADOW_FRAGMENT_SHADER = `#version 300 es
-
 precision highp float;
-
 void main() {
     // Depth is automatically written by WebGL
-}
-`;
-
+}`;
 const SKY_VERTEX_SHADER = `#version 300 es
-
 in vec3 aPosition;
-
 uniform mat4 uModelView;
 uniform mat4 uProjection;
-
 out vec3 vDirection;
-
 void main() {
-
     vDirection = aPosition;
-
-    gl_Position = uProjection *
-                  uModelView *
-                  vec4(aPosition, 1.0);
-
+    gl_Position = uProjection * uModelView * vec4(aPosition, 1.0);
     // Keep the sky at the farthest depth
     gl_Position.z = gl_Position.w;
-}
-`;
-
+}`;
 const SKY_FRAGMENT_SHADER = `#version 300 es
-
 precision highp float;
-
 in vec3 vDirection;
-
 uniform float uDaylight;
 uniform vec3 uSunDirection;
 // cloud uniforms
@@ -643,62 +500,34 @@ uniform float uTime;
 uniform float uCloudCoverage;
 uniform float uCloudSpeed;
 uniform float uWinter;
-
 out vec4 fragColor;
-
 // hash: a random number 0..1 for every grid cell; vnoise: smooth random values in between
 float hash3D(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453);    }
-
 float noise3D(vec3 p) {
-
     vec3 i = floor(p);
     vec3 f = fract(p);
-
     vec3 u = f * f * (3.0 - 2.0 * f);
-
     // Eight corners of a cube
     float a = hash3D(i + vec3(0, 0, 0));
     float b = hash3D(i + vec3(1, 0, 0));
     float c = hash3D(i + vec3(0, 1, 0));
     float d = hash3D(i + vec3(1, 1, 0));
-
     float e = hash3D(i + vec3(0, 0, 1));
     float f1 = hash3D(i + vec3(1, 0, 1));
     float g = hash3D(i + vec3(0, 1, 1));
     float h = hash3D(i + vec3(1, 1, 1));
-
-    return mix(
-        mix(
-            mix(a, b, u.x),
-            mix(c, d, u.x),
-            u.y
-        ),
-        mix(
-            mix(e, f1, u.x),
-            mix(g, h, u.x),
-            u.y
-        ),
-        u.z
-    );
+    return mix(mix(mix(a, b, u.x),mix(c, d, u.x),u.y),mix(mix(e, f1, u.x),mix(g, h, u.x),u.y),u.z);
 }
-
 float fbm3D(vec3 p) {
-
     float value = 0.0;
     float amplitude = 0.5;
-
     for (int i = 0; i < 5; i++) {
-
         value += amplitude * noise3D(p);
-
         p *= 2.0;
         amplitude *= 0.5;
     }
-
     return value;
 }
-
-
 void main() {
     vec3 direction = normalize(vDirection);
     // 0 at the horizon, 1 directly overhead
@@ -724,90 +553,43 @@ void main() {
     //make the winter sky darker
     float horizonDarkening = 1.0 - 0.60 * uWinter * (1.0 - height);
     skyColor *= horizonDarkening;
-
     // Only generate clouds above the horizon
     if (direction.y > -0.15) {
-
-    float cloudScale = mix(4.0, 2.5, uWinter);
-
-    vec3 cloudPosition = direction * cloudScale;
-
-    // Animate the clouds using wind
-    cloudPosition += vec3(
-        uTime * uCloudSpeed,
-        0.0,
-        uTime * uCloudSpeed * 0.3
-    );
-
-    // Generate spherical cloud formations
-    float cloudNoise = fbm3D(cloudPosition);
-
-      // Convert noise into cloud formations
-      float cloud = smoothstep(
-          1.0 - uCloudCoverage,
-          1.0 - uCloudCoverage + 0.15,
-          cloudNoise
-      );
-
-    // Extend dome clouds toward the horizon
-    float horizonCloudFade = mix(
-        smoothstep(-0.05, 0.10, direction.y),  // Summer
-        smoothstep(-0.15, -0.02, direction.y), // Winter
-        uWinter
-    );
-
-    cloud *= horizonCloudFade;
-
-      // Cloud colors
-    vec3 dayCloudColor = mix(
-        vec3(0.98, 0.98, 1.0),  //summer
-        vec3(0.16, 0.18, 0.21), //cwinter
-        uWinter
-    );
-
-    vec3 nightCloudColor = mix(
-        vec3(0.06, 0.07, 0.12),
-        vec3(0.025, 0.03, 0.045),
-        uWinter
-    );
-
-    vec3 sunsetCloudColor = mix(
-        vec3(1.0, 0.55, 0.3),
-        vec3(0.40, 0.38, 0.37),
-        uWinter
-    );
-
-      vec3 cloudColor = mix(
-          nightCloudColor,
-          dayCloudColor,
-          uDaylight
-      );
-
-      // Warm cloud colors near sunrise and sunset
-      cloudColor = mix(
-          cloudColor,
-          sunsetCloudColor,
-          twilight * sunFacing * 0.8
-      );
-
-      // Simulate variations in cloud density
-      cloudColor *= 0.75 + 0.25 * cloudNoise;
-
-      // Blend clouds with atmospheric sky
-      skyColor = mix(
-          skyColor,
-          cloudColor,
-          cloud * mix(0.9, 1.0, uWinter)
-      );
-      // add some additional darkness during winter
+        float cloudScale = mix(4.0, 2.5, uWinter);
+        vec3 cloudPosition = direction * cloudScale;
+        // Animate the clouds using wind
+        cloudPosition += vec3(uTime * uCloudSpeed,0.0,uTime * uCloudSpeed * 0.3);
+        // Generate spherical cloud formations
+        float cloudNoise = fbm3D(cloudPosition);
+        // Convert noise into cloud formations
+        float cloud = smoothstep(1.0 - uCloudCoverage,1.0 - uCloudCoverage + 0.15,cloudNoise);
+        // Extend dome clouds toward the horizon
+        float horizonCloudFade = mix(
+            smoothstep(-0.05, 0.10, direction.y),  // Summer
+            smoothstep(-0.15, -0.02, direction.y), // Winter
+            uWinter
+        );
+        cloud *= horizonCloudFade;
+        // Cloud colors
+        vec3 dayCloudColor = mix(
+            vec3(0.98, 0.98, 1.0),  //summer
+            vec3(0.16, 0.18, 0.21), //cwinter
+            uWinter
+        );
+        vec3 nightCloudColor = mix(vec3(0.06, 0.07, 0.12),vec3(0.025, 0.03, 0.045),uWinter);
+        vec3 sunsetCloudColor = mix(vec3(1.0, 0.55, 0.3),vec3(0.40, 0.38, 0.37),uWinter);
+        vec3 cloudColor = mix(nightCloudColor,dayCloudColor,uDaylight);
+        // Warm cloud colors near sunrise and sunset
+        cloudColor = mix(cloudColor,sunsetCloudColor,twilight * sunFacing * 0.8);
+        // Simulate variations in cloud density
+        cloudColor *= 0.75 + 0.25 * cloudNoise;
+        // Blend clouds with atmospheric sky
+        skyColor = mix(skyColor,cloudColor,cloud * mix(0.9, 1.0, uWinter));
+        // add some additional darkness during winter
     }
-    
     skyColor *= mix(1.0, 0.75, uWinter);
-
     fragColor = vec4(skyColor, 1.0);
-}
-`;
-
+}`;
 const DUCK_EYE_VERTEX_SHADER = `#version 300 es
 in vec3 aPosition;
 in vec3 aNormal;
