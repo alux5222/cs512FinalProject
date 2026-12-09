@@ -19,6 +19,7 @@
             width: 100vw;
             height: 100vh;
         }
+
         /* Season buttons (spring, summer, fall, winter) in the top right corner */
         #seasonButtons {
             position: absolute;
@@ -126,7 +127,6 @@
             font-weight: bold;
         }
 
-        /* arrow drawn with CSS: a shaft and a triangle tip, centered on the dial */
         #compassArrow {
             position: absolute;
             left: 52px;
@@ -174,7 +174,7 @@
             height: 100%;
             object-fit: contain;
         }
-        
+
         #feedDuckBtn {
             position: absolute;
             bottom: 20px;
@@ -194,7 +194,7 @@
             background: #287a46;
             color: white;
         }
-        </style>
+    </style>
 </head>
 
 <body>
@@ -202,15 +202,14 @@
 
     <div id="timePanel">
         <button id="playBtn" title="Pause / play the day">⏸</button>
-        <button id="walkBtn" title="Walk around the park (V). W A S D: walk, drag: look around, Shift: run, V / Esc: stop walking">🚶</button>
+        <button id="walkBtn"
+            title="Walk around the park (V). W A S D: walk, drag: look around, Shift: run, V / Esc: stop walking">🚶</button>
         <input id="timeSlider" type="range" min="0" max="24" step="0.05" value="9" title="Time of day (0:00 - 24:00)">
         <span id="timeLabel">09:00</span>
         <span id="windLabel">Wind</span>
-        <input id="windSlider" type="range" min="0" max="1" step="0.01" value="0.5" title="Wind strength (calm - strong)">
+        <input id="windSlider" type="range" min="0" max="1" step="0.01" value="0.5"
+            title="Wind strength (calm - strong)">
     </div>
-
-    <!-- walking mode: a dot in the middle of the screen -->
-    <div id="crosshair"></div>
 
     <!-- wind compass: the dial turns with the camera, the arrow points where the wind blows -->
     <div id="compass">
@@ -232,9 +231,9 @@
     </div>
 
     <button id="feedDuckBtn">
-    Feed Ducks
+        Feed Ducks
     </button>
-    
+
     <script src="shaders.js"></script>
     <script src="transforms.js"></script>
     <script src="models.js"></script>

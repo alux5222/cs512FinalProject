@@ -44,7 +44,6 @@ function drawBench(bench, parts, drawPart) {
         drawPart(part, model);
     }
 
-    // ================= WOODEN SEAT =================
 
     // Four horizontal wooden planks
     for (let i = 0; i < 4; i++) {
@@ -56,7 +55,6 @@ function drawBench(bench, parts, drawPart) {
         );
     }
 
-    // ================= BACKREST =================
 
     // Three horizontal wooden planks
     for (let i = 0; i < 3; i++) {
@@ -68,7 +66,6 @@ function drawBench(bench, parts, drawPart) {
         );
     }
 
-    // ================= METAL FRAME =================
 
     for (const x of [-1.45, 1.45]) {
 

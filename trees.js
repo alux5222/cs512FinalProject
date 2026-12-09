@@ -44,8 +44,10 @@ function createForest() {
       if (z < -36) z = -36;      // stay in front of the mountains (they start at z = -38)
       if (x > 46) x = 46;        // stay on the ground (it ends at x = -50 and 50)
       if (x < -46) x = -46;
-      trees.push({ type: type, x: x, y: 0, z: z, size: spots[i][2] * TREE_SCALE * (type === "aspen" ? ASPEN_SCALE : 1),
-                   crown: i % 3 });   
+      trees.push({
+        type: type, x: x, y: 0, z: z, size: spots[i][2] * TREE_SCALE * (type === "aspen" ? ASPEN_SCALE : 1),
+        crown: i % 3
+      });
     }
   }
   add("aspen", ASPEN_SPOTS);
@@ -183,9 +185,11 @@ function createDandelions(count, trees) {
     let nearTree = false;
     for (const t of trees) if (Math.hypot(x - t.x, z - t.z) < 1.5) nearTree = true;
     if (nearTree) continue;
-    flowers.push({ x: x, z: z, size: 0.8 + Math.random() * 0.5,
-                   start: Math.random() * 0.75,         // when it starts to grow (0 .. 0.75 of spring)
-                   turn: Math.random() * Math.PI * 2 });
+    flowers.push({
+      x: x, z: z, size: 0.8 + Math.random() * 0.5,
+      start: Math.random() * 0.75,         // when it starts to grow (0 .. 0.75 of spring)
+      turn: Math.random() * Math.PI * 2
+    });
   }
   return flowers;
 }
@@ -227,7 +231,7 @@ function drawDandelions(flowers, parts, drawPart, bloom, wind) {
       // level 3: white petals around the center; each one is placed in the head's frame
       for (let i = 0; i < PETALS; i++) {
         const petal = multiply(head, multiply(rotateY(i * 2 * Math.PI / PETALS),
-                                              multiply(translate(0.065 * open, 0, 0), rotateZ(0.15))));
+          multiply(translate(0.065 * open, 0, 0), rotateZ(0.15))));
         drawPart(parts.petal, multiply(petal, scale(0.045 * open, 0.008, 0.028 * open)));
       }
     }

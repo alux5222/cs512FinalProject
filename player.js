@@ -55,7 +55,7 @@ function isBlocked(x, z, obstacles) {
   }
   for (const b of obstacles.boxes) {
     if (x > b.x0 - BODY_RADIUS && x < b.x1 + BODY_RADIUS &&
-        z > b.z0 - BODY_RADIUS && z < b.z1 + BODY_RADIUS) return true;
+      z > b.z0 - BODY_RADIUS && z < b.z1 + BODY_RADIUS) return true;
   }
   return false;
 }
@@ -66,9 +66,9 @@ function updateWalker(w, keys, dt, obstacles) {
   const f = walkerForward(w), r = walkerRight(w);
   let mx = 0, mz = 0;
   if (keys.forward) { mx += f[0]; mz += f[2]; }
-  if (keys.back)    { mx -= f[0]; mz -= f[2]; }
-  if (keys.right)   { mx += r[0]; mz += r[2]; }
-  if (keys.left)    { mx -= r[0]; mz -= r[2]; }
+  if (keys.back) { mx -= f[0]; mz -= f[2]; }
+  if (keys.right) { mx += r[0]; mz += r[2]; }
+  if (keys.left) { mx -= r[0]; mz -= r[2]; }
   const len = Math.hypot(mx, mz);
   const moving = len > 0;
 
@@ -107,14 +107,14 @@ function drawShoes(w, parts, drawPart) {
     const lift = 0.06 * Math.max(0, Math.cos(phase)) * w.stepAmount;  // up while moving forward
     const tilt = 0.25 * Math.cos(phase) * w.stepAmount;               // toe up when the foot comes down
     const foot = multiply(body, multiply(translate(side * 0.12, lift, -FOOT_FORWARD - swing),
-                                         multiply(rotateY(-side * 0.08), rotateX(-tilt * 0.5))));
+      multiply(rotateY(-side * 0.08), rotateX(-tilt * 0.5))));
 
     // level 2: the parts of the shoe, placed in the foot's frame (shoe is 0.29 long, toe toward -z)
     //   segment transforms (T * S) only shape each part
-    drawPart(parts.sole,  multiply(foot, multiply(translate(0, 0.015, 0), scale(0.055, 0.015, 0.145))));
+    drawPart(parts.sole, multiply(foot, multiply(translate(0, 0.015, 0), scale(0.055, 0.015, 0.145))));
     drawPart(parts.upper, multiply(foot, multiply(translate(0, 0.06, 0.025), scale(0.05, 0.035, 0.11))));
-    drawPart(parts.toe,   multiply(foot, multiply(translate(0, 0.04, -0.09), scale(0.05, 0.035, 0.06))));
-    drawPart(parts.heel,  multiply(foot, multiply(translate(0, 0.075, 0.115), scale(0.045, 0.04, 0.03))));
+    drawPart(parts.toe, multiply(foot, multiply(translate(0, 0.04, -0.09), scale(0.05, 0.035, 0.06))));
+    drawPart(parts.heel, multiply(foot, multiply(translate(0, 0.075, 0.115), scale(0.045, 0.04, 0.03))));
 
     // laces: three thin white bars across the top
     for (let i = 0; i < 3; i++) {
@@ -127,7 +127,7 @@ function drawShoes(w, parts, drawPart) {
     //   the logo picture is 0.81 times as wide as it is tall, so the square is scaled the same way
     drawPart(parts.logo, multiply(foot, multiply(translate(0, 0.0965, -0.045), scale(0.029, 1, 0.036))));
     drawPart(parts.logo, multiply(foot, multiply(translate(side * 0.0515, 0.06, 0.03),
-                                                 multiply(rotateY(side * Math.PI / 2), multiply(rotateX(Math.PI / 2), scale(0.023, 1, 0.028))))));
+      multiply(rotateY(side * Math.PI / 2), multiply(rotateX(Math.PI / 2), scale(0.023, 1, 0.028))))));
   }
 }
 
@@ -135,10 +135,10 @@ function drawShoes(w, parts, drawPart) {
 // the top of the picture points toward -z (the toe of the shoe)
 function createDecal() {
   return {
-    positions: new Float32Array([-1, 0, 1,   1, 0, 1,   1, 0, -1,   -1, 0, -1]),
-    normals:   new Float32Array([0, 1, 0,   0, 1, 0,   0, 1, 0,   0, 1, 0]),
-    tangents:  new Float32Array([1, 0, 0,   1, 0, 0,   1, 0, 0,   1, 0, 0]),
-    texCoords: new Float32Array([0, 0,   1, 0,   1, 1,   0, 1]),
-    indices:   new Uint16Array([0, 1, 2,   0, 2, 3])
+    positions: new Float32Array([-1, 0, 1, 1, 0, 1, 1, 0, -1, -1, 0, -1]),
+    normals: new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]),
+    tangents: new Float32Array([1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0]),
+    texCoords: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]),
+    indices: new Uint16Array([0, 1, 2, 0, 2, 3])
   };
 }

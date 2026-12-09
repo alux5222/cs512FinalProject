@@ -101,7 +101,7 @@ function updateFallingLeaves(leaves, dt, time, wind) {
     }
     // falling: down slowly, carried by the wind, and fluttering side to side
     p[i * 3 + 1] -= leaves.speeds[i] * dt;
-    p[i * 3]     += (wind[0] * leaves.drift[i] + Math.sin(time * 2.3 + i) * 0.6) * dt;
+    p[i * 3] += (wind[0] * leaves.drift[i] + Math.sin(time * 2.3 + i) * 0.6) * dt;
     p[i * 3 + 2] += (wind[2] * leaves.drift[i] + Math.cos(time * 1.9 + i) * 0.6) * dt;
     if (p[i * 3 + 1] <= 0.03) { p[i * 3 + 1] = 0.03; leaves.ages[i] = 0; }   // landed
   }
